@@ -67,6 +67,9 @@ npm run tables      # ~4 minutes: 35 levels, then the test fixture
 npm test
 ```
 
+`CROSS_REFERENCE.md` records a one-off comparison (November 2026) of the app's
+numbers with the DartsStrats notebooks' saved solves and published findings.
+
 The shapes and levels are set by `MODELS`, `SIGMAS` and `ALT_SIGMAS` in
 `export_tables.py` (throwing standard deviations in mm). `--models round heavy`
 exports only those shapes, for trying things out.
