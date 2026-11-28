@@ -65,7 +65,13 @@ with its Python requirements installed.
 cd _apps/darts
 npm run tables      # ~4 minutes: 35 levels, then the test fixture
 npm test
+npm run crossref    # ~5 minutes: rewrites CROSS_REFERENCE.md
 ```
+
+`CROSS_REFERENCE.md` compares the app's numbers with the DartsStrats notebooks'
+saved solves and published findings, and splits every difference into the part
+from the app's coarser aiming grid and the part from its wider margin outside
+the double. Re-run it after regenerating the tables.
 
 The shapes and levels are set by `MODELS`, `SIGMAS` and `ALT_SIGMAS` in
 `export_tables.py` (throwing standard deviations in mm). `--models round heavy`
