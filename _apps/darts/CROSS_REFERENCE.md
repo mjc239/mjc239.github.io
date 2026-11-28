@@ -203,7 +203,7 @@ The saved solves' aim for 50 left, one dart, visit started on 170 (Gaussian / he
 | super_league | 18 / 18 | 18 / bull |
 | league | 18 / 18 | 18 / 18 |
 
-Notebook 22 (and the DartsStrats README and roadmap, which quote it) report the darts column. Counting visits, the objective the project and the app use, the Gaussian pro and county players go for the bull as well, so the headline difference between the two throws at those standards belongs to the darts objective.
+Notebook 22 (and the DartsStrats README and experiments index, which quote it) report the darts column. Counting visits, the objective the project and the app use, the Gaussian pro and county players go for the bull as well, so the headline difference between the two throws at those standards belongs to the darts objective.
 
 ### The margin finding
 
