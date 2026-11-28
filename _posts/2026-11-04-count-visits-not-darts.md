@@ -13,6 +13,9 @@ tags:
 
 {% include mathjax.html %}
 
+**Correction, 28 November 2026:** the first version of this post only let Alice aim a little way outside the double ring (a quarter of her throwing spread), which held back the best aim at low scores for weaker players. The figures and numbers now allow up to $20$mm outside. The conclusions are unchanged, and the cost of counting darts for weaker players is slightly larger than first reported.
+{: .notice--info}
+
 ## What the last post got wrong
 
 In the [previous post]({% post_url 2024-11-20-continuous-dart-rl %}), we used value iteration to find the optimal place for Alice to aim from every score in a game of $501$. The resulting strategy looked sensible: aim for the relevant double when on an even score below $40$, try to leave a power of two otherwise, and aim for the triple $19$ or triple $20$ when the remaining score is large.
@@ -69,7 +72,7 @@ Let's start by plotting the expected number of visits required to finish from ea
 |:--:|
 | Expected visits to finish, by the score at the start of the visit. The dotted line is $170$, the highest score that can be finished in one visit. |
 
-The county player requires $6.90$ visits from $501$. Above about $100$, the value function is approximately linear: as in the first post in this series, the player is mainly trying to maximise the score of each dart. Below this, the curve flattens as checking out becomes more important. For the pub player, there is a less obvious result: the expected number of remaining visits can increase as the score decreases. From $40$, this player expects to need $6.5$ more visits; from $2$, this rises to $7.2$. Why should getting closer to zero make things worse? We'll return to this shortly.
+The county player requires $6.90$ visits from $501$. Above about $100$, the value function is approximately linear: as in the first post in this series, the player is mainly trying to maximise the score of each dart. Below this, the curve flattens as checking out becomes more important. For the pub player, there is a less obvious result: the expected number of remaining visits can increase as the score decreases. From $40$, this player expects to need $6.4$ more visits; from $2$, this rises to $7.1$. Why should getting closer to zero make things worse? We'll return to this shortly.
 
 ## Triple is funny, but the double depends on the dart
 
@@ -77,11 +80,11 @@ The expanded state allows the optimal action to depend on how many darts Alice h
 
 | ![Where to aim on 2, dart by dart](/assets/images/2026-11-count-visits/aim-on-two.png) |
 |:--:|
-| Where to aim on 2 at the start of a visit. Filled markers: the optimal aim when counting visits, for each dart of the visit. Pink ring: the optimal aim when counting darts, which is the same for every dart. For the pub player, darts 1 and 2 share a point. |
+| Where to aim on 2 at the start of a visit. Filled markers: the optimal aim when counting visits, for each dart of the visit. Pink ring: the optimal aim when counting darts, which is the same for every dart. For the pub player, the aim moves inwards with every dart. |
 
 When minimising the expected number of darts, the recommendation is the same for every throw: aim at the centre of the double $1$, maximising the probability of checking out with that dart. When minimising visits, the first aiming point is outside the double. It moves inwards as the number of remaining darts decreases, reaching the centre of the region only on the third dart.
 
-The reason is the distinction between missing and busting. A dart which goes over the top of the board scores nothing, but leaves Alice on $2$ with her remaining darts available. A dart which hits the single $1$ also leaves her on $2$, but ends the visit. With darts remaining, a miss is therefore preferable to a bust. Aiming slightly higher sacrifices some checkout probability in exchange for a lower probability of busting. For the county player, this reduces the first-dart checkout probability by $4.6$ points ($30.7\% \to 26.1\%$), while more than halving the bust probability ($35.7\% \to 16.3\%$). On the final dart, both a miss and a bust end the visit on $2$, so the optimal action is simply to maximise the probability of finishing.
+The reason is the distinction between missing and busting. A dart which goes over the top of the board scores nothing, but leaves Alice on $2$ with her remaining darts available. A dart which hits the single $1$ also leaves her on $2$, but ends the visit. With darts remaining, a miss is therefore preferable to a bust. Aiming slightly higher sacrifices some checkout probability in exchange for a lower probability of busting. For the county player, this reduces the first-dart checkout probability by $6.3$ points ($30.7\% \to 24.4\%$), while more than halving the bust probability ($35.7\% \to 13.8\%$). On the final dart, both a miss and a bust end the visit on $2$, so the optimal action is simply to maximise the probability of finishing.
 
 Why does minimising darts fail to capture this distinction? When Alice busts with her first dart, she forfeits the remaining darts, but these are never thrown and therefore never counted. In terms of darts thrown, a first-dart bust has the same cost as a miss: one dart, followed by another attempt from $2$. In terms of visits, it ends the whole turn. Counting darts effectively assigns no cost to the forfeited throws.
 
@@ -93,13 +96,13 @@ Darts players call the double $1$ "the madhouse", and anyone who's been stuck th
 |:--:|
 | How much worse each even finish is than the best one, for a county and a pub player. Orange: counting visits. Purple: counting darts, divided by three so that the bars are roughly comparable. |
 
-For the county player, $2$ is the worst even finish when counting visits: it is $0.42$ visits worse than $32$, and $0.32$ visits worse than $4$. When counting darts, however, $2$ is the best finish on the board, slightly ahead of $4$. The pub player shows a similar pattern. Counting darts, $2$ is again the best even finish; counting visits, it is $0.92$ visits worse than $32$ and $0.58$ worse than $4$, with only $6$ performing worse.
+For the county player, $2$ is the worst even finish when counting visits: it is $0.41$ visits worse than $32$, and $0.31$ visits worse than $4$. When counting darts, however, $2$ is the best finish on the board, slightly ahead of $4$. The pub player shows a similar pattern. Counting darts, $2$ is again the best even finish; counting visits, it is $0.83$ visits worse than $32$ and $0.52$ worse than $4$, with only $6$ and $10$ performing worse.
 
 Again, this follows from what happens after a missed double. On $4$, Alice aims for double $2$, and the most likely miss is a single $2$, leaving double $1$ with darts still available. On $2$, the corresponding miss into single $1$ ends the visit. Every finish has a fallback except the madhouse. The familiar preferred finishes, $32$, $16$ and $8$, all leave another double when the single is hit instead, and perform well under both objectives.
 
 ### Busting on purpose
 
-The difference in value between $4$ and $2$ leads to a particularly unusual recommendation. Suppose the pub player starts a visit on $4$, hits a single $2$, and is now on $2$ with one dart remaining. A bust returns the player to $4$, which is worth $0.58$ visits more than remaining on $2$. The optimal action is to aim at the single $1$. This slightly reduces the checkout probability ($7.4\% \to 6.6\%$), but makes a bust twice as likely as a miss ($64\%$ of darts bust). Deliberately busting is perfectly legal, and for this player it's actually the best strategy.
+The difference in value between $4$ and $2$ leads to a particularly unusual recommendation. Suppose the pub player starts a visit on $4$, hits a single $2$, and is now on $2$ with one dart remaining. A bust returns the player to $4$, which is worth $0.52$ visits more than remaining on $2$. The optimal action is to aim at the single $1$. This slightly reduces the checkout probability ($7.4\% \to 6.8\%$), but makes a bust twice as likely as a miss ($62\%$ of darts bust). Deliberately busting is perfectly legal, and for this player it's actually the best strategy.
 
 ## How much does all this matter?
 
@@ -119,18 +122,18 @@ For each player, we compare three policies:
 | --- | --- | --- | --- | --- | --- | --- |
 | elite | 6.5mm | 5.32 | 0.030 | 0.053 | 1.1 | 16.2 |
 | county | 10mm | 6.90 | 0.043 | 0.063 | 0.4 | 11.4 |
-| league | 16mm | 10.19 | 0.124 | 0.145 | 0.7 | 6.7 |
-| pub | 28mm | 17.02 | 0.499 | 0.736 | 1.8 | 3.2 |
-| previous post | 40mm | 24.62 | 1.088 | 1.789 | 2.8 | 1.8 |
+| league | 16mm | 10.18 | 0.129 | 0.149 | 0.7 | 6.7 |
+| pub | 28mm | 16.99 | 0.540 | 0.772 | 1.9 | 3.2 |
+| previous post | 40mm | 24.46 | 1.227 | 1.948 | 3.1 | 1.8 |
 
 The win probabilities model a leg as a race between players who ignore their opponent's score. An earlier experiment found that accounting for the opponent's score is worth at most about $1.4$ points, and only below $120$.
 
 There are several interesting observations:
 
 - For strong players, the previous strategy is close to optimal. The county player loses $0.06$ visits per leg by following the previous post's policy, a difference which would take many legs to become apparent.
-- For weaker players, the difference is more substantial. The pub player loses three quarters of a visit per leg, worth more than half the advantage of throwing first. The $40$mm player from the previous post loses $1.8$ visits per leg, which is worth more than throwing first.
+- For weaker players, the difference is more substantial. The pub player loses three quarters of a visit per leg, worth more than half the advantage of throwing first. The $40$mm player from the previous post loses $1.9$ visits per leg, which is worth more than throwing first.
 - The reduction in win probability is U-shaped. Elite players lose very few visits, but their legs last only five visits, making each visit more valuable. Both the strongest and weakest players therefore lose more than those in the middle.
-- The optimal policy uses more darts. The pub player requires $47.1$ darts per leg under the optimal policy, compared with $46.5$ when minimising darts, but finishes half a visit sooner. It is worth "wasting" darts over the top of the board to preserve the remaining throws in a visit.
+- The optimal policy uses more darts. The pub player requires $47.4$ darts per leg under the optimal policy, compared with $46.5$ when minimising darts, but finishes half a visit sooner. It is worth "wasting" darts over the top of the board to preserve the remaining throws in a visit.
 - The previous model estimated the number of darts accurately, despite recommending a suboptimal strategy. For the county player, it predicts $19.64$ darts; evaluated under the real rules, its policy requires $19.69$. The estimate was close, but the darts were not being used in the best places.
 
 ### Where the visits go
@@ -141,7 +144,7 @@ So where does the counting-darts policy lose these visits? We can split the tota
 |:--:|
 | Visits lost by the counting-darts policy, by the score when each dart is thrown and coloured by which dart of the visit it is. The bars add up to the total loss exactly. |
 
-Almost all of the difference occurs when checking out. Scores of $40$ or less account for $95$–$98\%$ of the loss, while the madhouse alone contributes $56\%$ for the county player and $66\%$ for the pub player. Most of this occurs on the first dart of a visit, when busting forfeits the most remaining darts. Above about $40$, the two objectives recommend almost identical strategies.
+Almost all of the difference occurs when checking out. Scores of $40$ or less account for $95$–$98\%$ of the loss, while the madhouse alone contributes $57\%$ for the county player and $69\%$ for the pub player. Most of this occurs on the first dart of a visit, when busting forfeits the most remaining darts. Above about $40$, the two objectives recommend almost identical strategies.
 
 ## What's next
 
