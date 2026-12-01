@@ -26,6 +26,17 @@ Four throw shapes, all matched to the same throwing standards:
 The exporter checks the tall and wide files point the right way (a tall group
 is better at the side doubles than at D20).
 
+**The average is continuous.** Between two solved levels, the app blends them
+with a weight linear in the average (which is linear in log sigma between
+neighbouring levels): outcome probabilities and value tables are mixed, and the
+board is priced from the mix. For the checkout chart, which needs an aim in about
+25,000 situations, each situation's aim is the best under the mix among the two
+levels' own best aims and the aiming points around them (at most 18
+candidates). `solver/check_interpolation.py` predicts each solved level from its
+neighbours two steps away and prices every blended decision under the exact
+tables; at the real spacing, checked against exact intermediate solves, the
+blend gives up at most about 0.0005 visits per aim on average.
+
 Same layout and tooling as `_apps/yahtzee`.
 
 ## How it works (compute vs memory)
@@ -48,7 +59,9 @@ on the quantised tables, must reproduce the solver's own values (to within
 - `_apps/darts/` (this directory) — source. Jekyll ignores underscored dirs.
   - `DartsAimAdvisor.jsx` — the app (one React component, CSS in a `<style>` block).
   - `engine.js` — values of every aiming point from the tables. No React; tested in Node.
-  - `test_engine.mjs` + `test_fixture.json` — `npm test`; the fixture comes from `solver/make_fixture.py`.
+  - `test_engine.mjs` + `test_fixture.json` — `npm test`; the fixture comes from `solver/make_fixture.py`
+    and includes blended levels.
+  - `solver/check_interpolation.py` — prices the slider's blending against solved levels.
   - `solver/export_tables.py` — solves each level and writes `apps/darts/data/`.
 - `apps/darts/` — what gets served, at <https://mjc239.github.io/apps/darts/>.
   - `index.html` — static shell. `app.js` — esbuild bundle (committed build output).

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   makeLevel, aimValues, dartOutcome, isLegalState, startMatters, visitsToFinish,
-  checkoutChance, checkoutRoute,
+  checkoutChance, checkoutRoute, blendLevels, gridNeighbours,
 } from "./engine.js";
 
 const DATA = "data/";
@@ -202,12 +202,27 @@ function shortName(raw) {
   return name;
 }
 
-function nearestLevel(levels, average) {
+/**
+ * The two solved levels either side of an average, and the weight on the upper.
+ * Levels are sorted by average; the weight is linear in the average between
+ * them, which is linear in log sigma to within the spacing of the levels.
+ */
+function bracket(levels, average) {
+  const last = levels.length - 1;
+  if (average <= levels[0].average) return { k0: 0, k1: 0, w: 0 };
+  if (average >= levels[last].average) return { k0: last, k1: last, w: 0 };
   let k = 0;
-  levels.forEach((l, i) => {
-    if (Math.abs(l.average - average) < Math.abs(levels[k].average - average)) k = i;
-  });
-  return k;
+  while (levels[k + 1].average < average) k++;
+  const w = (average - levels[k].average) / (levels[k + 1].average - levels[k].average);
+  return { k0: k, k1: k + 1, w };
+}
+
+function bandName(avg) {
+  for (const [lo, name] of [[95, "World class"], [85, "Tour pro"], [70, "County"],
+    [60, "Super league"], [45, "League"], [35, "Club"]]) {
+    if (avg >= lo) return name;
+  }
+  return "Pub";
 }
 
 function cssVar(name) {
@@ -323,10 +338,9 @@ export function App() {
   const [pts, setPts] = useState(null);
   const [error, setError] = useState(null);
   const [modelId, setModelId] = useState(null);
-  const [levelIdx, setLevelIdx] = useState(null);
   const [levels, setLevels] = useState({}); // "shape/index" -> parsed level
   const [view, setView] = useState("board");
-  const [wantAvg, setWantAvg] = useState(START_LEVEL_AVERAGE); // the average the player chose
+  const [wantAvg, setWantAvg] = useState(START_LEVEL_AVERAGE); // the average the player chose, kept across shapes
   const [score, setScore] = useState(START_SCORE);
   const [scoreText, setScoreText] = useState(String(START_SCORE));
   const [dart, setDart] = useState(1);
@@ -348,7 +362,6 @@ export function App() {
         setPts(p);
         const first = m.models.find((x) => x.id === m.default_model) || m.models[0];
         setModelId(first.id);
-        setLevelIdx(nearestLevel(first.levels, START_LEVEL_AVERAGE));
       })
       .catch((e) => setError(e.message || String(e)));
   }, []);
@@ -378,26 +391,44 @@ export function App() {
     [man, model, mLevels, modelId, levels]
   );
 
-  useEffect(() => {
-    if (levelIdx == null) return;
-    fetchLevel(levelIdx);
-  }, [levelIdx, fetchLevel]);
+  // the average shown: any value between the shape's weakest and strongest solved levels
+  const avgLo = mLevels.length ? mLevels[0].average : 0;
+  const avgHi = mLevels.length ? mLevels[mLevels.length - 1].average : 0;
+  const avg = mLevels.length ? Math.min(avgHi, Math.max(avgLo, wantAvg)) : wantAvg;
+  const br = mLevels.length ? bracket(mLevels, avg) : null;
 
-  // warm the neighbouring levels so dragging the slider feels immediate
   useEffect(() => {
-    if (levelIdx == null || !levels[keyOf(levelIdx)] || !man) return;
+    if (!br) return;
+    fetchLevel(br.k0);
+    fetchLevel(br.k1);
+  }, [br && br.k0, br && br.k1, fetchLevel]);
+
+  // warm the levels beyond the pair so dragging the slider feels immediate
+  useEffect(() => {
+    if (!br || !levels[keyOf(br.k0)] || !levels[keyOf(br.k1)]) return;
     const t = setTimeout(() => {
-      [levelIdx - 1, levelIdx + 1].forEach((k) => k >= 0 && k < mLevels.length && fetchLevel(k));
+      [br.k0 - 1, br.k1 + 1].forEach((k) => k >= 0 && k < mLevels.length && fetchLevel(k));
     }, 300);
     return () => clearTimeout(t);
-  }, [levelIdx, levels, man, fetchLevel, mLevels]);
+  }, [br && br.k0, br && br.k1, levels, fetchLevel, mLevels]);
 
-  const L = levelIdx != null ? levels[keyOf(levelIdx)] : null;
+  const nbr = useMemo(() => (pts ? gridNeighbours(pts) : null), [pts]);
+  const A = br ? levels[keyOf(br.k0)] : null;
+  const B = br ? levels[keyOf(br.k1)] : null;
+  const wKey = br ? Math.round(br.w * 1000) / 1000 : 0;
+  const fresh = useMemo(() => {
+    if (!A || !B || !nbr) return null;
+    if (wKey === 0 || A === B) return A;
+    if (wKey === 1) return B;
+    return blendLevels(A, B, wKey, nbr);
+  }, [A, B, wKey, nbr]);
+  // keep showing the last board while a new level loads, rather than flashing a spinner
+  const lastL = useRef(null);
+  if (fresh) lastL.current = fresh;
+  const L = fresh || lastL.current;
 
   const switchModel = (id) => {
-    const next = man.models.find((x) => x.id === id);
     setModelId(id);
-    setLevelIdx(nearestLevel(next.levels, wantAvg));
     setPinned(null);
   };
 
@@ -529,7 +560,7 @@ export function App() {
   }, [man, score, dart, showStart, start]);
 
   const focus = pinned ?? hover;
-  const lvl = mLevels[levelIdx] || null;
+  const lvl = mLevels.length ? { average: avg, band: bandName(avg) } : null;
   const canPrint = typeof window !== "undefined" && window.self === window.top;
 
   if (error) {
@@ -565,17 +596,16 @@ export function App() {
           {lvl ? (
             <>
               <div className="avg"><b>{Math.round(lvl.average)}</b><span>{lvl.band}</span></div>
-              <input id="avg" type="range" min="0" max={mLevels.length - 1} step="1" value={levelIdx}
+              <input id="avg" type="range" min={Math.ceil(avgLo)} max={Math.floor(avgHi)} step="1"
+                value={Math.round(avg)}
                 aria-labelledby="avg-label" aria-valuetext={`${Math.round(lvl.average)} average, ${lvl.band}`}
                 onChange={(e) => {
-                  const k = Number(e.target.value);
-                  setLevelIdx(k);
-                  setWantAvg(mLevels[k].average);
+                  setWantAvg(Number(e.target.value));
                   setPinned(null);
                 }} />
               <div className="ticks">
-                <span>{Math.round(mLevels[0].average)}</span>
-                <span>{Math.round(mLevels[mLevels.length - 1].average)}</span>
+                <span>{Math.ceil(avgLo)}</span>
+                <span>{Math.floor(avgHi)}</span>
               </div>
             </>
           ) : <p className="hint">Loading…</p>}
@@ -755,8 +785,9 @@ export function App() {
       <footer className="foot">
         <p>
           Solved exactly as a Markov decision process over every score, dart and visit start, minimising the
-          number of visits to finish. Each standard is a round, unbiased throw whose spread gives that
-          three-dart average; real throws are a little more heavy-tailed, which mostly matters at the finish.
+          number of visits to finish, at 35 standards across four throw shapes, each unbiased (no pull to one
+          side). An average between two solved standards blends the two nearest, which agrees with an exact
+          solve to within about a thousandth of a visit per aim on average.
         </p>
         <p>
           The method is explained in <a href={BLOG_POST}>Count visits, not darts</a>.

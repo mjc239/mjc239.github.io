@@ -25,6 +25,8 @@ STATES = [(501, 1, 501), (170, 1, 170), (61, 1, 61), (50, 1, 50), (40, 1, 40),
 STARTS = [170, 141, 100, 81, 61, 50, 41, 40, 32, 25, 17, 4, 3, 2, 169, 159]
 # (shape, level index) pairs to check: a weak and a strong round level, and one of each other shape
 PICKS = [("round", 1), ("round", 9), ("heavy", 3), ("tall", 3), ("wide", 5)]
+# (shape, lower level, upper level, weight on the upper) for the continuous slider's blends
+BLENDS = [("round", 5, 6, 0.37), ("wide", 2, 3, 0.6), ("heavy", 0, 1, 0.5)]
 
 
 def read_level(man, path):
@@ -93,6 +95,22 @@ class Level:
         return win
 
 
+class BlendLevel(Level):
+    """Two levels mixed as engine.js's blendLevels does, in single precision."""
+
+    def __init__(self, man, A, B, w, around):
+        L = {}
+        for name in ("P", "CO", "V1", "V2tab", "V3tab", "V2low", "V3low"):
+            L[name] = ((1 - w) * A.L[name] + w * B.L[name]).astype(np.float32).astype(np.float64)
+        super().__init__(man, L)
+        self.A, self.B, self.around = A, B, around
+
+    def policy(self, u, d, s):
+        cands = sorted(set(self.around[self.A.policy(u, d, s)] + self.around[self.B.policy(u, d, s)]))
+        q = self.q(u, d, s)
+        return int(cands[int(np.argmin(q[cands]))])
+
+
 def target_score(raw):
     outside = raw.startswith("outside ")
     name = raw[8:] if outside else raw
@@ -139,9 +157,26 @@ def main():
             chances.append(dict(model=mid, level=k, start=start, chance=float(lv.checkout_chance(start))))
             r, fin = route(lv, pts, start)
             routes.append(dict(model=mid, level=k, start=start, route=r, finishes=fin))
-    json.dump(dict(cases=cases, chances=chances, routes=routes), open(OUT, "w"))
-    print(f"wrote {len(cases)} cases, {len(chances)} checkout chances and {len(routes)} routes "
-          f"to {os.path.relpath(OUT)}")
+    from check_interpolation import neighbourhoods
+    around = neighbourhoods()
+    blends = []
+    for mid, lo, hi, w in BLENDS:
+        lv = models[mid]["levels"]
+        A = Level(man, read_level(man, os.path.join(DATA, lv[lo]["file"])))
+        B = Level(man, read_level(man, os.path.join(DATA, lv[hi]["file"])))
+        M = BlendLevel(man, A, B, w, around)
+        for (u, d, s) in STATES:
+            qs = M.q(u, d, s)
+            idx = list(range(0, man["n_points"], 97))
+            blends.append(dict(model=mid, lo=lo, hi=hi, w=w, u=u, d=d, s=s, idx=idx,
+                               q=[float(qs[i]) for i in idx], policy=M.policy(u, d, s)))
+        for start in STARTS:
+            r, fin = route(M, pts, start)
+            blends.append(dict(model=mid, lo=lo, hi=hi, w=w, start=start,
+                               chance=float(M.checkout_chance(start)), route=r, finishes=fin))
+    json.dump(dict(cases=cases, chances=chances, routes=routes, blends=blends), open(OUT, "w"))
+    print(f"wrote {len(cases)} cases, {len(chances)} checkout chances, {len(routes)} routes "
+          f"and {len(blends)} blended checks to {os.path.relpath(OUT)}")
 
 
 if __name__ == "__main__":

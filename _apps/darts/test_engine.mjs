@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   makeLevel, aimValues, dartOutcome, isLegalState, startMatters, visitsToFinish,
-  policy, checkoutChance, checkoutRoute,
+  policy, checkoutChance, checkoutRoute, blendLevels, gridNeighbours,
 } from "./engine.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +70,30 @@ for (const r of fixture.routes) {
     `route ${r.model}/${r.level} from ${r.start}: ${names} vs ${r.route}`);
 }
 
+// 2b. blended levels (the continuous slider)
+const nbr = gridNeighbours(pts);
+let worstBlend = 0;
+let worstBlendChance = 0;
+const blendCache = new Map();
+for (const b of fixture.blends) {
+  const key = `${b.model}/${b.lo}/${b.hi}/${b.w}`;
+  if (!blendCache.has(key)) blendCache.set(key, blendLevels(level(b.model, b.lo), level(b.model, b.hi), b.w, nbr));
+  const M = blendCache.get(key);
+  if (b.idx) {
+    const q = aimValues(M, b.u, b.d, b.s);
+    const underWay = b.d > 1 ? 1 : 0;
+    b.idx.forEach((i, k) => { worstBlend = Math.max(worstBlend, Math.abs(q[i] - underWay - b.q[k])); });
+    check(policy(M, b.u, b.d, b.s) === b.policy, `blended aim ${key} at ${b.u}/${b.d}/${b.s}`);
+  } else {
+    worstBlendChance = Math.max(worstBlendChance, Math.abs(checkoutChance(M, b.start) - b.chance));
+    const got = checkoutRoute(M, b.start, pts);
+    check(JSON.stringify(got.route.map((x) => x.raw)) === JSON.stringify(b.route) && got.finishes === b.finishes,
+      `blended route ${key} from ${b.start}`);
+  }
+}
+check(worstBlend < 1e-9, `blended aim values differ by ${worstBlend}`);
+check(worstBlendChance < 1e-9, `blended checkout chances differ by ${worstBlendChance}`);
+
 // 3. sanity: the D1 story from the post, for a county player with a round throw
 const round = models.round.levels;
 const county = round.findIndex((l) => l.sigma === 10);
@@ -85,5 +109,6 @@ check(!isLegalState(man, 100, 2, 123) && isLegalState(man, 100, 3, 123), "23 is 
 check(startMatters(man, 40, 3) && !startMatters(man, 70, 3) && startMatters(man, 100, 2), "when the start matters");
 
 console.log(failures ? `${failures} failure(s)`
-  : `all good (aim values to ${worst.toExponential(1)}, checkout chances to ${worstChance.toExponential(1)})`);
+  : `all good (aim values to ${worst.toExponential(1)}, checkout chances to ${worstChance.toExponential(1)}, ` +
+    `blends to ${worstBlend.toExponential(1)} and ${worstBlendChance.toExponential(1)})`);
 process.exit(failures ? 1 : 0);
