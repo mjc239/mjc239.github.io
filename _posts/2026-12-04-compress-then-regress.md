@@ -18,7 +18,7 @@ tags:
 
 Every strategy in this series comes from an exact solve: value iteration over every state of a leg of $501$, for one particular way of throwing. A solve takes several seconds, and produces $15{,}902$ numbers: the expected number of visits Alice needs to finish from every reachable state.
 
-That is fine when we know how Alice throws. It isn't fine when we don't. In the [last post]({% post_url 2026-12-02-learning-a-player %}), the belief about Alice's throw was a cloud of $512$ candidate throws, each needing its own solution at every decision. In an app, a slider over throw shape wants a new solution every time it moves. Neither can wait several seconds per throw.
+This works well when we know how Alice throws, but not when we don't. In the [last post]({% post_url 2026-12-02-learning-a-player %}), the belief about Alice's throw was a cloud of $512$ candidate throws, each needing its own solution at every decision. In an app, a slider over throw shape wants a new solution every time it moves. Neither can wait several seconds per throw.
 
 This is a familiar problem in the computer experiments literature: an expensive, deterministic simulator, with a low-dimensional input and a high-dimensional output, that we want to evaluate quickly anywhere in its input space. The standard answer is an *emulator* (or surrogate): fit a statistical model to a few hundred runs of the simulator, and use the model instead. This post describes the one I built for $501$, which compresses the solutions with principal components and regresses each component on the throw with a Gaussian process. It is accurate enough that decisions made from it lose $0.0001$ visits per dart, it knows how uncertain it is, and its components turn out to have clean interpretations: one of them has rediscovered the geometry of the double ring.
 
@@ -30,14 +30,19 @@ $$
 Q_\theta(x, a) = c(x) + \sum_o P_\theta(o \mid a)\, V_\theta\big(x'(x, o)\big),
 $$
 
-where $o$ is the outcome of the dart, $x'(x, o)$ the state it leads to, and $V_\theta$ the value of each state under optimal play. Only two pieces depend on the throw, and they are very different:
+where:
+- $o$ is the outcome of the dart, and $x'(x, o)$ is the state it leads to,
+- $c(x)$ is the cost of the dart: one at the start of a visit, and nothing otherwise,
+- $V_\theta$ is the value of each state under optimal play.
+
+Only two pieces of this depend on the throwing distribution, and they are very different:
 
 - The **outcome probabilities** $P_\theta(o \mid a)$ are physics: the throwing density convolved with the board. They can be computed exactly for any throw with a handful of FFTs, in well under a second.
 - The **values** $V_\theta$ are the expensive part, a full solve of the Markov decision process. But they are a fixed-length vector of $15{,}902$ numbers, and they should be a smooth function of $\theta$.
 
 So the surrogate learns $\theta \mapsto V_\theta$ only, and every decision combines learned values with exact probabilities. A good surrogate for $V$ then makes exactly the decisions an exact solve would, as long as its errors don't change which aim minimises $Q$.
 
-One more thing never needs learning. If Alice's darts are pulled by $b$, aiming at $a$ lands where aiming at $a + b$ would land without the pull, so
+There is one more thing that never needs to be learned. If Alice's darts are pulled by $b$, aiming at $a$ lands where aiming at $a + b$ would land without the pull, so
 
 $$
 Q_{\theta, b}(x, a) = Q_{\theta, 0}(x, a + b).
@@ -47,7 +52,7 @@ The pull is a translation of the aiming point, and the surrogate is equivariant 
 
 ### The inputs
 
-A throwing distribution here is a bivariate Gaussian or Student-$t$ with covariance (or scale matrix) $\Sigma$ and degrees of freedom $\nu$. I describe it with four numbers $u = (\log s, e_1, e_2, \tau)$:
+A throwing distribution here is a bivariate Gaussian or Student-$t$ with covariance (or scale matrix) $\Sigma$ and degrees of freedom $\nu$. We can describe it with four numbers $u = (\log s, e_1, e_2, \tau)$:
 
 | Input | Meaning | Range |
 | --- | --- | --- |
@@ -81,11 +86,11 @@ Stack the $256$ value vectors into a matrix $Y \in \mathbb{R}^{256 \times 15902}
 |:--:|
 | Left: the share of the variation between throws that the first $k$ components leave out. Right: the resulting rms error over all $15{,}902$ values of every design throw. |
 
-The value tables are extremely compressible. The first component alone carries $99.74\%$ of the variation between throws. Ten components reconstruct every value of every design throw to within $0.013$ visits rms, and forty to $0.0037$ visits. The surrogate keeps forty, so the problem becomes learning $40$ smooth scalar functions of four inputs, instead of $15{,}902$.
+How compressible are the value tables? Extremely: the first component alone carries $99.74\%$ of the variation between throws. Ten components reconstruct every value of every design throw to within $0.013$ visits rms, and forty to $0.0037$ visits. The surrogate keeps forty, so the problem becomes learning $40$ smooth scalar functions of four inputs, instead of $15{,}902$.
 
 ## What the components mean
 
-Before regressing anything, it's worth asking what these components are. Correlating each throw's component scores with its inputs gives a clear picture of the first four:
+Before regressing anything, it's worth asking what these components actually represent. Correlating each throw's component scores with its inputs gives a clear picture of the first four:
 
 | Component | Share of variance | Correlation with $\log s$ | with $e_1$ | with $e_2$ | with $\tau$ |
 | --- | --- | --- | --- | --- | --- |
@@ -94,13 +99,13 @@ Before regressing anything, it's worth asking what these components are. Correla
 | PC3 | $0.017\%$ | $-0.01$ | $0.95$ | $0.22$ | $-0.03$ |
 | PC4 | $0.013\%$ | $0.00$ | $-0.24$ | $0.95$ | $0.06$ |
 
-(The signs of the components are arbitrary; in the figures I flip each one so that its score increases with the input that drives it.)
+(The signs of the components are arbitrary, so in the figures each one is flipped so that its score increases with the input that drives it.)
 
 ### Size, and an arch
 
-**PC1 is size.** Its loadings have the same sign on every value, and grow with the score: making a player worse costs visits from everywhere, and more from further away. Its score is a smooth but strongly curved function of $\log s$ (a straight line explains $84\%$ of its variation, a cubic $99\%$). Tail weight mostly enters here too: at the same scale, a heavier tail is simply a worse player.
+The first component, PC1, represents the size of the throwing distribution. Its loadings have the same sign on every value, and grow with the score: making a player worse costs visits from everywhere, and more from further away. Its score is a smooth but strongly curved function of $\log s$ (a straight line explains $84\%$ of its variation, a cubic $99\%$). Tail weight mostly enters here too: at the same scale, a heavier tail is simply a worse player.
 
-**PC2 is also size, but it isn't a new factor.** Its loadings have opposite signs on long scores and on checkouts, so it moves visits between the scoring and finishing phases of the leg. But its score is almost a function of PC1's: for the Gaussian throws, a quadratic in the PC1 score explains $95\%$ of it.
+PC2 also represents size, but it isn't a new factor. Its loadings have opposite signs on long scores and on checkouts, so it moves visits between the scoring and finishing phases of the leg. But its score is almost a function of PC1's: for the Gaussian throws, a quadratic in the PC1 score explains $95\%$ of it.
 
 | ![The first two components](/assets/images/2026-12-surrogate/components-by-score.png) |
 |:--:|
@@ -112,9 +117,9 @@ So the effective dimension of the solutions is small, close to the number of inp
 
 ### Shape, and the double ring
 
-**PC3 is tall versus wide, and PC4 is lean.** Their scores correlate at $0.95$ with $e_1$ and $e_2$ respectively, and their loadings are almost zero above about $100$: the shape of a group barely matters when scoring, and matters a lot when finishing. On the visits from each double, their loadings have a striking pattern.
+PC3 represents the shape of the group (tall versus wide), and PC4 its lean. Their scores correlate at $0.95$ with $e_1$ and $e_2$ respectively, and their loadings are almost zero above about $100$: the shape of a group barely matters when scoring, and matters a lot when finishing. On the visits from each double, their loadings have a striking pattern.
 
-The double ring is thin radially and long around the board. So an elongated group should do well at the doubles where its long axis runs along the ring, and badly where it runs across it. If the components had learned this, each double's loading should follow the second angular harmonic of its position on the board, the same harmonic the shape coordinates use. Taking $\vartheta$ as each double's angle from the top of the board:
+Why would this be? The double ring is thin radially and long around the board, so an elongated group should do well at the doubles where its long axis runs along the ring, and badly where it runs across it. If the components had learned this, each double's loading should follow the second angular harmonic of its position on the board, the same harmonic the shape coordinates use. Taking $\vartheta$ as each double's angle from the top of the board:
 
 - PC3's loadings on the twenty doubles correlate at $-0.78$ with $\cos 2\vartheta$;
 - PC4's correlate at $+0.76$ with $\sin 2\vartheta$;
@@ -126,9 +131,9 @@ The double ring is thin radially and long around the board. So an elongated grou
 
 Making a $12$mm group $1.65 : 1$ wide makes the doubles at the top and bottom of the board cheaper (double $3$ by $0.23$ visits, double $1$ by $0.22$), and the doubles at the sides dearer (double $13$ by $0.16$, double $11$ by $0.15$). Leaning the same group rotates the pattern by $45°$. As a check, the same change computed from two exact solves agrees with the surrogate's at $r = 0.999$ across the twenty doubles, with the largest difference $0.011$ visits.
 
-Nobody told the model that the board has a double ring, or where it is. It found the board's second harmonic from $256$ solutions.
+It's worth emphasising that the model was never told about the double ring, or where it is: it found the board's second harmonic from $256$ solutions alone.
 
-**Shape and size interact.** The length scales below hint at this, and a direct check confirms it: the PC3 score of a $1.8 : 1$ group is largest for $12$ to $18$mm players, but the total effect of that shape on the values grows with size, from $0.10$ visits rms at $5$mm to $0.33$ at $36$mm. For weak players, much of the effect of shape is simply to make them effectively bigger, and so it moves into the size components.
+Shape and size also interact. The length scales below hint at this, and a direct check confirms it: the PC3 score of a $1.8 : 1$ group is largest for $12$ to $18$mm players, but the total effect of that shape on the values grows with size, from $0.10$ visits rms at $5$mm to $0.33$ at $36$mm. For weak players, much of the effect of shape is simply to make them effectively bigger, and so it moves into the size components.
 
 ## Regress
 
@@ -146,7 +151,7 @@ $$
 \rho(r) = \left(1 + \sqrt{5}\, r + \tfrac{5}{3} r^2\right) e^{-\sqrt{5}\, r}.
 $$
 
-Some notes on the choices:
+A few notes on these choices:
 
 - **Matérn-$5/2$** gives functions that are twice differentiable, rather than the infinitely smooth functions of the squared-exponential kernel, which is often too smooth for real simulators. The value function does have kinks in principle (each value is a minimum over aims, so its derivative jumps where the best aim changes), but they are small once spread across thousands of states.
 - **One length scale per input** (automatic relevance determination) lets each component decide how quickly it varies in each direction, and makes the fitted model interpretable.
@@ -208,9 +213,9 @@ On the $48$ held-out throws, the processes' variance alone is overconfident: $85
 
 ## Judge it by its decisions
 
-The obvious way to measure a surrogate is the error in its outputs. On the held-out throws, the predicted values are within $0.005$ visits on average, and $0.12$ at the single worst of $763{,}296$ values. But nobody plays darts with the values directly. What matters is whether the aims chosen using them are as good as the aims chosen using exact values.
+The obvious way to measure a surrogate is the error in its outputs. On the held-out throws, the predicted values are within $0.005$ visits on average, and $0.12$ at the single worst of $763{,}296$ values. However, Alice doesn't play darts with the values directly; what matters is whether the aims chosen using them are as good as the aims chosen using exact values.
 
-So for each held-out throw, I took $2{,}500$ situations: every start-of-visit score from $2$ to $501$, and $2{,}000$ random mid-visit situations at low scores, where the decisions are hardest. In each, the surrogate's aim is the one minimising $Q$ with the exact outcome probabilities and the predicted values. Its **decision loss** is how many visits that aim costs more than the best one, both priced with the exact solution:
+Instead, for each held-out throw, we can take $2{,}500$ situations: every start-of-visit score from $2$ to $501$, and $2{,}000$ random mid-visit situations at low scores, where the decisions are hardest. In each, the surrogate's aim is the one minimising $Q$ with the exact outcome probabilities and the predicted values. Its **decision loss** is how many visits that aim costs more than the best one, both priced with the exact solution:
 
 $$
 \ell(x) = Q^{\ast}\big(x, \hat a(x)\big) - V^{\ast}(x),
@@ -244,26 +249,26 @@ There are several interesting observations:
 
 ## Can we straighten the curve?
 
-The arch suggests an obvious improvement. If the values were transformed so that they changed more linearly with the throw, PCA would need fewer components, and the processes would have simpler functions to learn. I tried four transforms of the values before compressing them:
+The arch suggests an obvious improvement. If the values were transformed so that they changed more linearly with the throw, PCA would need fewer components, and the processes would have simpler functions to learn. Let's try four transforms of the values before compressing them:
 
 - **log**, after counting the visit in progress, so that every value is at least $1.06$ (the two entries for scores $0$ and $1$ are always zero, and are left alone);
 - **relative**: each throw's values divided by its visits from $501$, so that PCA sees only the shape of the value function;
 - **log-relative**: both;
 - **standardised**: each value scaled to unit variance across the design, which changes how PCA weights the values rather than their geometry.
 
-To measure compression alone, I learned the components on the design throws, projected the held-out throws onto them, transformed back, and measured the error in visits. The relative transforms were given each held-out throw's true visits from $501$, so they had a head start.
+To measure compression alone, the components are learned on the design throws, the held-out throws are projected onto them and transformed back, and the error is measured in visits. The relative transforms were given each held-out throw's true visits from $501$, so they had a head start.
 
 | ![Straightening](/assets/images/2026-12-surrogate/straightening.png) |
 |:--:|
 | Held-out reconstruction error against the number of components. Left: transforming the values before PCA. Right: separate components for overlapping windows of size. |
 
-**No transform beats the raw values**, at any number of components from $2$ upwards. At $40$ components, the held-out error is $0.0048$ visits for the raw values, $0.0049$ standardised, $0.0059$ relative, $0.0066$ for the log and $0.0067$ for the log-relative values. Power transforms $V^\lambda$ (the Box–Cox family, of which the log is the case $\lambda = 0$) fare no better: $\lambda = \tfrac{1}{2}$ and $\lambda = 2$ both give $0.0054$ visits, and $\lambda = -1$ gives $0.0170$.
+None of the transforms beats the raw values, at any number of components from $2$ upwards. At $40$ components, the held-out error is $0.0048$ visits for the raw values, $0.0049$ standardised, $0.0059$ relative, $0.0066$ for the log and $0.0067$ for the log-relative values. Power transforms $V^\lambda$ (the Box–Cox family, of which the log is the case $\lambda = 0$) fare no better: $\lambda = \tfrac{1}{2}$ and $\lambda = 2$ both give $0.0054$ visits, and $\lambda = -1$ gives $0.0170$.
 
 In hindsight, this was guaranteed on the design throws. By the Eckart–Young theorem, PCA of the raw values is the best rank-$k$ linear approximation in squared error, measured in visits: exactly the error being measured. A transform optimises a different error. The log, for example, spends its components on relative accuracy, which matters most for the small values near the end of a leg. A transform could only win by making the data genuinely lower rank, and none did: the arch survives every one of them, with PC2 still $95$ to $100\%$ explained by a quadratic in PC1.
 
 So the curvature isn't a matter of scale. A better player doesn't just need proportionally fewer visits from everywhere: the shape of the value function changes, as more of the cost moves into finishing. No transform applied to each value separately can straighten that. (The log does make PC1 more linear in the inputs, with $R^2$ rising from $0.84$ to $0.96$, but it compresses worse.)
 
-**Local components do help.** If the curve can't be straightened, it can be followed piecewise: separate components for overlapping windows of size, with each held-out throw assigned to the window containing its size. With six windows, $20$ components per window reconstruct as well as $40$ global ones ($0.0049$ against $0.0048$ visits), and $40$ per window reduce the error to $0.0035$. So the curvature roughly doubles the number of linear components needed.
+What about local components? If the curve can't be straightened, it can at least be followed piecewise, using separate components for overlapping windows of size, with each held-out throw assigned to the window containing its size. With six windows, $20$ components per window reconstruct as well as $40$ global ones ($0.0049$ against $0.0048$ visits), and $40$ per window reduce the error to $0.0035$. So the curvature roughly doubles the number of linear components needed.
 
 As a full surrogate, three windows (each with about $110$ design throws, and blended linearly in $\log s$ between their centres so that predictions don't jump at the boundaries) reduce the held-out value error by about $10\%$: from $0.0073$ to $0.0066$ visits rms. Its uncertainty becomes slightly conservative ($97.7\%$ of errors within two standard deviations, against the global surrogate's $95.3\%$), because the blend adds the windows' disagreement to the variance. The gain is small because each window's processes see fewer throws, so the regression error grows to take back most of what the compression gained.
 
@@ -280,9 +285,9 @@ A different kind of polynomial does straighten the curve. Instead of transformin
 
 <p style="text-align:center"><em>Rms errors in visits on the held-out throws: reconstruction after removing the trend, and the full surrogate (trend plus Gaussian processes).</em></p>
 
-For compression, it works. With a full cubic trend removed, $5$ components reconstruct the held-out throws $2.5$ times more accurately than before, and $40$ components $15\%$ more accurately ($0.0041$ visits): not quite what local PCA achieved ($0.0035$), but without splitting the data.
+For compression alone, this works well. With a full cubic trend removed, $5$ components reconstruct the held-out throws $2.5$ times more accurately than before, and $40$ components $15\%$ more accurately ($0.0041$ visits): not quite what local PCA achieved ($0.0035$), but without splitting the data.
 
-As a surrogate, it doesn't. The small trend gains $4\%$, and the full cubic makes things $25\%$ worse. The reconstruction test projected each held-out throw's *true* remainder onto the components, which quietly absorbs the trend's own errors; in the surrogate, the Gaussian processes have to predict that remainder, and two things go wrong:
+As a full surrogate, however, it doesn't help. The small trend gains $4\%$, and the full cubic makes things $25\%$ worse. The reconstruction test projected each held-out throw's *true* remainder onto the components, which quietly absorbs the trend's own errors; in the surrogate, the Gaussian processes have to predict that remainder, and two things go wrong:
 
 - **A $35$-term polynomial fitted to $256$ throws wiggles**, particularly towards the edges of the region: on its own, it is out by $0.093$ visits rms on the held-out throws. The remainder it leaves is rougher, and harder to learn, than the smooth function it was subtracted from.
 - **The trend's uncertainty isn't modelled.** Its coefficients are treated as known, so the surrogate becomes overconfident: $92\%$ of errors within two standard deviations, rather than $95\%$.
@@ -301,7 +306,7 @@ Truncation is $44\%$ of the error, and regression $56\%$. Most of the regression
 
 So is the regression missing a better feature? The obvious candidates for the size components are size in millimetres rather than its logarithm (the visits from $501$ grow roughly linearly in $\sigma$), and an explicit linear trend in the kernel. In millimetres, their regression error falls from $0.0044$ to $0.0041$ visits; the trend adds nothing. The processes are already flexible enough in the size direction. What they lack is data: with $64$, $128$ and $256$ design throws, the mean value error roughly halved with each doubling ($0.017$, $0.009$ and $0.005$ visits).
 
-The conclusion is a little anticlimactic, but useful. The curvature is real and intrinsic, and it costs about a factor of two in components, which at $40$ components is cheap. The single most effective improvement would be more exact solves, placed where the surrogate is least certain. And none of it would change much at the level of decisions: at $0.0001$ visits per aim, there is very little left to gain.
+So what can we conclude? The curvature is real and intrinsic, and it costs about a factor of two in components, which at $40$ components is cheap. The single most effective improvement would be more exact solves, placed where the surrogate is least certain. And none of it would change much at the level of decisions: at $0.0001$ visits per aim, there is very little left to gain.
 
 ## What it was for
 
@@ -309,7 +314,14 @@ The surrogate made it possible to put a belief over the whole throw (size, shape
 
 ## What's next
 
-A few directions I haven't tried yet:
+What have we learned about the surrogate?
+
+- The solved game is extremely compressible: the first principal component carries $99.74\%$ of the variation between throwing distributions, and $40$ components reconstruct every value to within $0.004$ visits.
+- The components have clear meanings: size, the curvature of the size direction, and two shape components that follow the double ring's second harmonic.
+- Judged by its decisions, the surrogate is very accurate, losing $0.0001$ visits per aim, and its uncertainty is calibrated once the truncation error is included.
+- Its remaining error is split between truncation and regression, and more exact solves, rather than cleverer transforms of the values, are the best way to reduce it.
+
+There are also a few directions I haven't tried yet:
 
 - **Choose the next solves with the model's own uncertainty.** The design was fixed in advance, and the section above suggests more data is the best lever. The surrogate knows where it is least certain (the tight, elongated edge of the region), and active learning would put new solves there.
 - **A non-linear compression.** Local PCA shows the curvature costs about a factor of two in linear components. A genuinely non-linear method, such as a Gaussian process latent variable model or an autoencoder, could follow the curve with fewer dimensions, at the cost of the simple, exact uncertainty propagation PCA allows.
