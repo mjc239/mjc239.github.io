@@ -61,12 +61,13 @@ difference is within 2 standard errors, except a gain of 0.002 on the
 heavy-tailed league player. They need no extra download, only more arithmetic.
 
 **Learning pays wherever the stated standard or the shape is wrong, and costs
-little where it is right.** Against the app today (fixed), B saves:
+little where it is right.** Against the app today (fixed), B with blends (what
+the app ships) saves:
 - 0.39 visits a leg for a club player who says county;
 - 0.16 for a county player who says league;
 - 0.07 for a heavy-tailed league player;
 - 0.03 for a pub player;
-- 0.013 for a tall one.
+- 0.012 for a tall one.
 
 When the stated standard is right it costs at most 0.003 visits a leg (0.006 with
 2% of darts mistyped). Almost all of that is in the first leg, when the belief is
@@ -87,7 +88,7 @@ player loses 0.33 visits a leg instead of 0.016. They cost at most 0.013
 anywhere else.
 
 **Tall and wide are better left out.** Including them saves 0.045 visits a leg
-on a tall player, and costs 0.003 to 0.010 on every other player. They would pay
+on a tall player, and costs 0.003 to 0.009 on every other player. They would pay
 only if roughly one player in five had a tall or wide group.
 
 **What the belief learns.** After 10 legs, each player's sigma is within 5%
@@ -101,9 +102,9 @@ each level instead drops the tail beyond the last level, which pulls a stated
 standard near either end towards the middle: a stated 105 average would start
 from 93. With cells, the starting median matches the stated average from 40 to
 100. Above that, half the prior is on the heavy-tailed levels, and those stop at
-100.6. In the middle of the range the two priors are nearly the same: rerun with
-a density prior, the same experiment gave the same results to within 0.005
-visits a leg everywhere.
+100.6. In the middle of the range the two priors are nearly the same: with a density
+prior, the same experiment gave B with blends the same results to within 0.005
+visits a leg for every player.
 
 ## What the app does
 
