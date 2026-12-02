@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   makeLevel, aimValues, dartOutcome, isLegalState, startMatters, visitsToFinish,
-  checkoutChance, checkoutRoute,
+  checkoutChance, checkoutRoute, blendLevels, gridNeighbours,
 } from "./engine.js";
+import {
+  components, statedSigma, posterior, beliefAimValues, beliefSummary, beliefOutcome,
+  applyDart, newLeg, dartValue, dartLabel, FAMILIES,
+} from "./learn.js";
 
 const DATA = "data/";
 const BLOG_POST = "https://mjc239.github.io/count-visits-not-darts/";
 const PRESETS = [501, 170, 100, 61, 50, 40, 32, 2];
 const START_LEVEL_AVERAGE = 51; // open on a league player...
 const START_SCORE = 40; // ...requiring 40
+const STORE = "daa-learn-v1"; // this browser's darts, game and stated average (localStorage)
+const LOAD_RATIO = 2.2; // learning fetches the levels within this factor in sigma of the belief
 
 // Visits worse than the best aim, at each colour stop (equally spaced in the key).
 const STOPS = [0, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
@@ -168,6 +174,36 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .cr { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 600; }
 .setup { font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .cp { text-align: right; color: var(--ink-2); font-size: 13px; }
+.game { display: grid; gap: 8px; }
+.need { display: flex; align-items: baseline; gap: 10px; }
+.need .word { font-family: var(--display); font-size: 20px; color: var(--ink-2); }
+.need b { font-family: var(--display); font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; }
+.visit { display: flex; gap: 6px; }
+.visit span { font-family: var(--display); font-weight: 600; font-size: 18px; min-width: 3ch; text-align: center;
+  padding: 1px 8px; border-radius: 6px; border: 1px solid var(--hair); background: var(--bg); }
+.visit .empty { color: var(--ink-3); border-style: dashed; }
+.advice { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.advice b { font-family: var(--display); font-size: 26px; line-height: 1.1; }
+.pad { display: grid; gap: 8px; }
+.pad .nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.pad .extra { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pad .k { font: inherit; font-family: var(--display); font-size: 22px; font-weight: 600; height: 46px; border-radius: 8px;
+  border: 1px solid var(--hair); background: var(--panel); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums;
+  touch-action: manipulation; }
+.pad .k:active { background: var(--ink); color: var(--bg); }
+.pad .k:disabled { opacity: 0.4; cursor: default; }
+.pad .k.soft { font-size: 17px; color: var(--ink-2); }
+.banner { padding: 12px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); display: grid; gap: 8px; }
+.banner b { font-family: var(--display); font-size: 28px; line-height: 1; }
+.banner button { justify-self: start; font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 0;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.toggle input { accent-color: var(--accent); width: 18px; height: 18px; }
+.legs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.legs li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--hair); padding: 3px 0; }
+.legs li:last-child { border-bottom: 0; }
+.range { margin: 0; color: var(--ink-2); font-size: 14px; }
+.danger { color: var(--accent); }
 @media print {
   html:root:not(.print-x):not(.print-y) {
     --bg: #ffffff; --panel: #ffffff; --ink: #000000; --ink-2: #333333; --ink-3: #555555;
@@ -202,12 +238,27 @@ function shortName(raw) {
   return name;
 }
 
-function nearestLevel(levels, average) {
+/**
+ * The two solved levels either side of an average, and the weight on the upper.
+ * Levels are sorted by average; the weight is linear in the average between
+ * them, which is linear in log sigma to within the spacing of the levels.
+ */
+function bracket(levels, average) {
+  const last = levels.length - 1;
+  if (average <= levels[0].average) return { k0: 0, k1: 0, w: 0 };
+  if (average >= levels[last].average) return { k0: last, k1: last, w: 0 };
   let k = 0;
-  levels.forEach((l, i) => {
-    if (Math.abs(l.average - average) < Math.abs(levels[k].average - average)) k = i;
-  });
-  return k;
+  while (levels[k + 1].average < average) k++;
+  const w = (average - levels[k].average) / (levels[k + 1].average - levels[k].average);
+  return { k0: k, k1: k + 1, w };
+}
+
+function bandName(avg) {
+  for (const [lo, name] of [[95, "World class"], [85, "Tour pro"], [70, "County"],
+    [60, "Super league"], [45, "League"], [35, "Club"]]) {
+    if (avg >= lo) return name;
+  }
+  return "Pub";
 }
 
 function cssVar(name) {
@@ -258,6 +309,32 @@ function useColourScheme() {
     };
   }, []);
   return tick;
+}
+
+/** The best aim, and the best aim within each other named target, for a set of aim values. */
+function ranked(q, pts) {
+  let best = 0;
+  for (let i = 1; i < q.length; i++) if (q[i] < q[best]) best = i;
+  const byName = new Map();
+  for (let i = 0; i < q.length; i++) {
+    const nm = pts.name[i];
+    if (!byName.has(nm) || q[i] < q[byName.get(nm)]) byName.set(nm, i);
+  }
+  const alts = [...byName.entries()]
+    .filter(([nm]) => nm !== pts.name[best])
+    .map(([nm, i]) => ({ name: prettyName(pts.names[nm]), i, loss: q[i] - q[best] }))
+    .sort((a, b) => a.loss - b.loss)
+    .slice(0, 5);
+  return { q, best, alts };
+}
+
+function readStore() {
+  try {
+    const raw = window.localStorage.getItem(STORE);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null; // private window, blocked storage: start fresh
+  }
 }
 
 // ------------------------------------------------------------------ board
@@ -323,10 +400,9 @@ export function App() {
   const [pts, setPts] = useState(null);
   const [error, setError] = useState(null);
   const [modelId, setModelId] = useState(null);
-  const [levelIdx, setLevelIdx] = useState(null);
   const [levels, setLevels] = useState({}); // "shape/index" -> parsed level
   const [view, setView] = useState("board");
-  const [wantAvg, setWantAvg] = useState(START_LEVEL_AVERAGE); // the average the player chose
+  const [wantAvg, setWantAvg] = useState(START_LEVEL_AVERAGE); // the average the player chose, kept across shapes
   const [score, setScore] = useState(START_SCORE);
   const [scoreText, setScoreText] = useState(String(START_SCORE));
   const [dart, setDart] = useState(1);
@@ -334,7 +410,38 @@ export function App() {
   const [startText, setStartText] = useState(String(START_SCORE));
   const [hover, setHover] = useState(null); // point index under the pointer
   const [pinned, setPinned] = useState(null); // point index tapped
+  // learn as you play: every dart entered, the leg in progress, legs finished
+  const [log, setLog] = useState([]); // { i: aim, score, dbl, t, learn }
+  const [game, setGame] = useState(() => newLeg(null));
+  const [legsDone, setLegsDone] = useState([]); // { leg, visits, darts }
+  const [learnOn, setLearnOn] = useState(true);
+  const [ring, setRing] = useState(1);
+  const [undo, setUndo] = useState([]); // earlier { game, logLen, legsLen }
+  const [confirmForget, setConfirmForget] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const pending = useRef(new Set());
   const scheme = useColourScheme();
+
+  // this browser's darts and game survive a reload
+  useEffect(() => {
+    const st = readStore();
+    if (st) {
+      if (Array.isArray(st.log)) setLog(st.log);
+      if (st.game && typeof st.game.u === "number") setGame({ darts: 0, ...st.game });
+      if (Array.isArray(st.legs)) setLegsDone(st.legs);
+      if (typeof st.learnOn === "boolean") setLearnOn(st.learnOn);
+      if (typeof st.stated === "number") setWantAvg(st.stated);
+    }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.localStorage.setItem(STORE, JSON.stringify({
+        log: log.slice(-2000), game, legs: legsDone.slice(-200), learnOn, stated: wantAvg,
+      }));
+    } catch (e) { /* storage unavailable: nothing to keep */ }
+  }, [restored, log, game, legsDone, learnOn, wantAvg]);
   const svgRef = useRef(null);
 
   // manifest + aiming grid
@@ -348,7 +455,6 @@ export function App() {
         setPts(p);
         const first = m.models.find((x) => x.id === m.default_model) || m.models[0];
         setModelId(first.id);
-        setLevelIdx(nearestLevel(first.levels, START_LEVEL_AVERAGE));
       })
       .catch((e) => setError(e.message || String(e)));
   }, []);
@@ -357,12 +463,15 @@ export function App() {
   const mLevels = model ? model.levels : [];
   const keyOf = (k) => `${modelId}/${k}`;
 
-  const fetchLevel = useCallback(
-    (k) => {
-      const key = `${modelId}/${k}`;
-      if (!man || !model || k == null || !mLevels[k] || levels[key] || levels[`pending-${key}`]) return;
-      setLevels((L) => ({ ...L, [`pending-${key}`]: true }));
-      const file = mLevels[k].file;
+  const loadLevel = useCallback(
+    (fam, k) => {
+      if (!man || k == null) return;
+      const m = man.models.find((x) => x.id === fam);
+      const meta = m && m.levels[k];
+      const key = `${fam}/${k}`;
+      if (!meta || levels[key] || pending.current.has(key)) return;
+      pending.current.add(key);
+      const file = meta.file;
       fetch(DATA + file)
         .then((r) => {
           if (!r.ok) throw new Error("A board level did not load.");
@@ -375,29 +484,48 @@ export function App() {
         .then((buf) => setLevels((L) => ({ ...L, [key]: makeLevel(buf, man) })))
         .catch((e) => setError(e.message || String(e)));
     },
-    [man, model, mLevels, modelId, levels]
+    [man, levels]
   );
+  const fetchLevel = useCallback((k) => loadLevel(modelId, k), [loadLevel, modelId]);
+
+  // the average shown: any value between the shape's weakest and strongest solved levels
+  const avgLo = mLevels.length ? mLevels[0].average : 0;
+  const avgHi = mLevels.length ? mLevels[mLevels.length - 1].average : 0;
+  const avg = mLevels.length ? Math.min(avgHi, Math.max(avgLo, wantAvg)) : wantAvg;
+  const br = mLevels.length ? bracket(mLevels, avg) : null;
 
   useEffect(() => {
-    if (levelIdx == null) return;
-    fetchLevel(levelIdx);
-  }, [levelIdx, fetchLevel]);
+    if (!br) return;
+    fetchLevel(br.k0);
+    fetchLevel(br.k1);
+  }, [br && br.k0, br && br.k1, fetchLevel]);
 
-  // warm the neighbouring levels so dragging the slider feels immediate
+  // warm the levels beyond the pair so dragging the slider feels immediate
   useEffect(() => {
-    if (levelIdx == null || !levels[keyOf(levelIdx)] || !man) return;
+    if (!br || !levels[keyOf(br.k0)] || !levels[keyOf(br.k1)]) return;
     const t = setTimeout(() => {
-      [levelIdx - 1, levelIdx + 1].forEach((k) => k >= 0 && k < mLevels.length && fetchLevel(k));
+      [br.k0 - 1, br.k1 + 1].forEach((k) => k >= 0 && k < mLevels.length && fetchLevel(k));
     }, 300);
     return () => clearTimeout(t);
-  }, [levelIdx, levels, man, fetchLevel, mLevels]);
+  }, [br && br.k0, br && br.k1, levels, fetchLevel, mLevels]);
 
-  const L = levelIdx != null ? levels[keyOf(levelIdx)] : null;
+  const nbr = useMemo(() => (pts ? gridNeighbours(pts) : null), [pts]);
+  const A = br ? levels[keyOf(br.k0)] : null;
+  const B = br ? levels[keyOf(br.k1)] : null;
+  const wKey = br ? Math.round(br.w * 1000) / 1000 : 0;
+  const fresh = useMemo(() => {
+    if (!A || !B || !nbr) return null;
+    if (wKey === 0 || A === B) return A;
+    if (wKey === 1) return B;
+    return blendLevels(A, B, wKey, nbr);
+  }, [A, B, wKey, nbr]);
+  // keep showing the last board while a new level loads, rather than flashing a spinner
+  const lastL = useRef(null);
+  if (fresh) lastL.current = fresh;
+  const L = fresh || lastL.current;
 
   const switchModel = (id) => {
-    const next = man.models.find((x) => x.id === id);
     setModelId(id);
-    setLevelIdx(nearestLevel(next.levels, wantAvg));
     setPinned(null);
   };
 
@@ -438,26 +566,83 @@ export function App() {
 
   const result = useMemo(() => {
     if (!L || !legal) return null;
-    const q = aimValues(L, score, dart, s);
-    let best = 0;
-    for (let i = 1; i < q.length; i++) if (q[i] < q[best]) best = i;
-    // best aim within each named target
-    const byName = new Map();
-    for (let i = 0; i < q.length; i++) {
-      const nm = pts.name[i];
-      if (!byName.has(nm) || q[i] < q[byName.get(nm)]) byName.set(nm, i);
-    }
-    const alts = [...byName.entries()]
-      .filter(([nm]) => nm !== pts.name[best])
-      .map(([nm, i]) => ({ name: prettyName(pts.names[nm]), i, loss: q[i] - q[best] }))
-      .sort((a, b) => a.loss - b.loss)
-      .slice(0, 5);
-    return { q, best, alts };
+    return ranked(aimValues(L, score, dart, s), pts);
   }, [L, legal, score, dart, s, pts]);
+
+  // ---- learn as you play: the belief, rule B's aim, and the levels it needs
+  const learning = view === "learn";
+  const comps = useMemo(() => (man ? components(man) : null), [man]);
+  const levelOf = useCallback((fam, k) => levels[`${fam}/${k}`] || null, [levels]);
+  const sigma0 = man ? statedSigma(man, wantAvg) : null;
+  const weights = useMemo(() => {
+    if (!learning || !comps) return null;
+    const ready = comps.some((c) => levelOf(c.family, c.k0) && levelOf(c.family, c.k1));
+    return ready ? posterior(comps, levelOf, sigma0, log) : null;
+  }, [learning, comps, levelOf, sigma0, log]);
+  const belief = useMemo(() => (weights ? beliefSummary(comps, weights) : null), [comps, weights]);
+  const beliefSigma = man ? statedSigma(man, belief ? belief.average : wantAvg) : null;
+
+  // fetch the round and heavy-tailed levels near the belief, nearest first
+  useEffect(() => {
+    if (!learning || !man || !beliefSigma) return;
+    const want = [];
+    for (const fam of FAMILIES) {
+      man.models.find((x) => x.id === fam).levels.forEach((l, k) => {
+        want.push({ fam, k, dist: Math.abs(Math.log(l.sigma / beliefSigma)) });
+      });
+    }
+    want.sort((a, b) => a.dist - b.dist);
+    const near = want.filter((x, n) => n < 4 || x.dist < Math.log(LOAD_RATIO));
+    near.forEach((x) => loadLevel(x.fam, x.k));
+  }, [learning, man, beliefSigma, loadLevel]);
+
+  const learnResult = useMemo(() => {
+    if (!weights || !pts || game.u === 0) return null;
+    const { q } = beliefAimValues(comps, weights, levelOf, game.u, game.d, game.d === 1 ? game.u : game.s);
+    return ranked(q, pts);
+  }, [weights, comps, levelOf, game, pts]);
+  const learnOut = learnResult && game.u > 0
+    ? beliefOutcome(comps, weights, levelOf, pinned ?? learnResult.best, game.u) : null;
+  const learned = log.reduce((n, e) => n + (e.learn === false ? 0 : 1), 0);
+
+  const enterDart = (n, mult) => {
+    if (!learnResult || game.u === 0) return;
+    const { score: sc, dbl } = dartValue(n, mult);
+    const aim = pinned ?? learnResult.best;
+    setUndo((h) => [...h.slice(-99), { game, logLen: log.length, legsLen: legsDone.length }]);
+    setLog((l) => [...l, { i: aim, score: sc, dbl, t: Date.now(), learn: learnOn }]);
+    const g = applyDart(game, sc, dbl, dartLabel(n, mult));
+    if (g.last === "checkout") setLegsDone((ls) => [...ls, { leg: g.leg, visits: g.visits, darts: g.darts }]);
+    setGame(g);
+    setPinned(null);
+    setRing(1);
+  };
+  const undoDart = () => {
+    if (!undo.length) return;
+    const last = undo[undo.length - 1];
+    setGame(last.game);
+    setLog((l) => l.slice(0, last.logLen));
+    setLegsDone((ls) => ls.slice(0, last.legsLen));
+    setUndo(undo.slice(0, -1));
+    setPinned(null);
+  };
+  const nextLeg = () => {
+    setUndo((h) => [...h.slice(-99), { game, logLen: log.length, legsLen: legsDone.length }]);
+    setGame(newLeg(game));
+    setPinned(null);
+  };
+  const forget = () => {
+    setLog([]);
+    setUndo([]);
+    setConfirmForget(false);
+  };
+
+  // what the board shows: the solved level's prices, or rule B's under the belief
+  const cur = learning ? learnResult : result;
 
   // heat image
   const heatUrl = useMemo(() => {
-    if (!result || !grid) return null;
+    if (!cur || !grid) return null;
     const ramp = readRamp();
     const { W, H, ix, iy } = grid;
     const cv = document.createElement("canvas");
@@ -465,16 +650,16 @@ export function App() {
     cv.height = H;
     const ctx = cv.getContext("2d");
     const img = ctx.createImageData(W, H);
-    const qb = result.q[result.best];
-    for (let i = 0; i < result.q.length; i++) {
-      const [r, g, b] = rampColour(ramp, keyPosition(result.q[i] - qb));
+    const qb = cur.q[cur.best];
+    for (let i = 0; i < cur.q.length; i++) {
+      const [r, g, b] = rampColour(ramp, keyPosition(cur.q[i] - qb));
       const o = (iy[i] * W + ix[i]) * 4;
       img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
     // scheme: recolour when the theme changes
-  }, [result, grid, scheme]);
+  }, [cur, grid, scheme]);
 
   const keyGradient = useMemo(() => {
     if (typeof document === "undefined") return "";
@@ -529,7 +714,7 @@ export function App() {
   }, [man, score, dart, showStart, start]);
 
   const focus = pinned ?? hover;
-  const lvl = mLevels[levelIdx] || null;
+  const lvl = mLevels.length ? { average: avg, band: bandName(avg) } : null;
   const canPrint = typeof window !== "undefined" && window.self === window.top;
 
   if (error) {
@@ -556,32 +741,33 @@ export function App() {
         <div className="tabs" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "board"} onClick={() => setView("board")}>Board</button>
           <button type="button" role="tab" aria-selected={view === "chart"} onClick={() => setView("chart")}>Checkout chart</button>
+          <button type="button" role="tab" aria-selected={view === "learn"} onClick={() => setView("learn")}>Learn as you play</button>
         </div>
       </header>
 
       <section className="controls" aria-label="Your situation">
         <div>
-          <p className="label" id="avg-label">Your three-dart average</p>
+          <p className="label" id="avg-label">{learning ? "The average you'd give yourself" : "Your three-dart average"}</p>
           {lvl ? (
             <>
               <div className="avg"><b>{Math.round(lvl.average)}</b><span>{lvl.band}</span></div>
-              <input id="avg" type="range" min="0" max={mLevels.length - 1} step="1" value={levelIdx}
+              <input id="avg" type="range" min={Math.ceil(avgLo)} max={Math.floor(avgHi)} step="1"
+                value={Math.round(avg)}
                 aria-labelledby="avg-label" aria-valuetext={`${Math.round(lvl.average)} average, ${lvl.band}`}
                 onChange={(e) => {
-                  const k = Number(e.target.value);
-                  setLevelIdx(k);
-                  setWantAvg(mLevels[k].average);
+                  setWantAvg(Number(e.target.value));
                   setPinned(null);
                 }} />
               <div className="ticks">
-                <span>{Math.round(mLevels[0].average)}</span>
-                <span>{Math.round(mLevels[mLevels.length - 1].average)}</span>
+                <span>{Math.ceil(avgLo)}</span>
+                <span>{Math.floor(avgHi)}</span>
               </div>
+              {learning && <p className="hint">Learning starts here and moves with your darts.</p>}
             </>
           ) : <p className="hint">Loading…</p>}
         </div>
 
-        {model && (
+        {model && !learning && (
           <div>
             <p className="label" id="shape-label">Throw shape</p>
             <div className="seg seg-words" role="group" aria-labelledby="shape-label">
@@ -651,6 +837,61 @@ export function App() {
           )}
         </div>
         </>}
+
+        {learning && <>
+        <div className="card game" aria-live="polite">
+          {game.u === 0 ? (
+            <div className="banner">
+              <b>Game shot!</b>
+              <span>Leg {game.leg} in {game.visits} visit{game.visits === 1 ? "" : "s"} ({game.darts} darts).</span>
+              <button type="button" onClick={nextLeg}>Next leg</button>
+            </div>
+          ) : <>
+            <p className="label" style={{ margin: 0 }}>Leg {game.leg} · visit {game.visits} · dart {game.d}</p>
+            <div className="need"><span className="word">You require</span><b>{game.u}</b></div>
+            <div className="visit" aria-label="This visit">
+              {[0, 1, 2].map((k) => (game.thisVisit[k]
+                ? <span key={k}>{game.thisVisit[k]}</span>
+                : <span key={k} className="empty">·</span>))}
+            </div>
+            {game.d === 1 && game.last === "bust" && <p className="warn">Bust ({(game.lastVisit || []).join(", ")}): back to {game.u}.</p>}
+            {learnResult ? (
+              <div className="advice">
+                <span className="hint" style={{ margin: 0 }}>{pinned != null ? "You're aiming at" : "Aim at"}</span>
+                <b>{prettyName(pts.names[pts.name[pinned ?? learnResult.best]])}</b>
+                {pinned != null && <span className="hint" style={{ margin: 0 }}>(+{visits(learnResult.q[pinned] - learnResult.q[learnResult.best])} visits)</span>}
+              </div>
+            ) : <p className="hint">Loading your levels…</p>}
+          </>}
+        </div>
+
+        <div className="pad" role="group" aria-label="Enter a dart">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="seg seg-words" role="group" aria-label="Ring">
+              {[[1, "Single"], [2, "Double"], [3, "Treble"]].map(([m, nm]) => (
+                <button key={m} type="button" aria-pressed={ring === m} onClick={() => setRing(m)}>{nm}</button>
+              ))}
+            </div>
+            <button type="button" className="linkish" onClick={undoDart} disabled={!undo.length}>Undo</button>
+          </div>
+          <div className="nums">
+            {Array.from({ length: 20 }, (_, k) => k + 1).map((n) => (
+              <button key={n} type="button" className="k" disabled={!learnResult}
+                aria-label={dartLabel(n, ring)} onClick={() => enterDart(n, ring)}>{n}</button>
+            ))}
+          </div>
+          <div className="extra">
+            <button type="button" className="k soft" disabled={!learnResult} onClick={() => enterDart(25, 1)}>25</button>
+            <button type="button" className="k soft" disabled={!learnResult} onClick={() => enterDart(50, 1)}>Bull</button>
+            <button type="button" className="k soft" disabled={!learnResult} onClick={() => enterDart(0, 1)}>Miss</button>
+            <button type="button" className="k soft" disabled={game.u === 0} onClick={nextLeg}>New leg</button>
+          </div>
+          <p className="hint">
+            Enter each dart as it lands: pick the ring, then the number. Aimed somewhere other than the advice? Tap
+            that spot on the board first, so it learns from where you really aimed.
+          </p>
+        </div>
+        </>}
       </section>
 
       {view === "chart" && (
@@ -686,11 +927,11 @@ export function App() {
         </section>
       )}
 
-      {view === "board" && <>
+      {(view === "board" || learning) && <>
       <section className="board" aria-label="Dartboard heat map">
         <div className="svgwrap">
           <svg ref={svgRef} viewBox="-200 -200 400 400" role="img"
-            aria-label={result ? `Best aim: ${prettyName(pts.names[pts.name[result.best]])}` : "Dartboard"}
+            aria-label={cur ? `Best aim: ${prettyName(pts.names[pts.name[cur.best]])}` : "Dartboard"}
             onPointerMove={(e) => { if (e.pointerType === "mouse") setHover(pointAt(e)); }}
             onPointerLeave={() => setHover(null)}
             onPointerDown={(e) => { const i = pointAt(e); setPinned((p) => (i == null || p === i ? null : i)); }}>
@@ -703,19 +944,23 @@ export function App() {
             <defs><clipPath id="daa-clip"><circle r="186" /></clipPath></defs>
             <BoardLines />
             <BoardNumbers />
-            {result && <Marker x={pts.x[result.best]} y={pts.y[result.best]} kind="best" />}
-            {result && focus != null && focus !== result.best && <Marker x={pts.x[focus]} y={pts.y[focus]} kind="mine" />}
+            {cur && <Marker x={pts.x[cur.best]} y={pts.y[cur.best]} kind="best" />}
+            {cur && focus != null && focus !== cur.best && <Marker x={pts.x[focus]} y={pts.y[focus]} kind="mine" />}
           </svg>
-          {!L && <div className="loading">Loading the board…</div>}
+          {(learning ? !learnResult && game.u > 0 : !L) && <div className="loading">Loading the board…</div>}
         </div>
         <div className="key" aria-hidden="true">
           <div className="bar" style={{ background: keyGradient }} />
           <div className="ticks">{STOPS.map((v, k) => <span key={k}>{k === 0 ? "Best" : k === STOPS.length - 1 ? "1+" : v}</span>)}</div>
-          <div className="cap">Visits worse than the best aim. Hover or tap the board to price any spot.</div>
+          <div className="cap">
+            {learning
+              ? "Visits worse than the best aim, for the player your darts so far suggest. Tap where you aimed if it wasn't the advice."
+              : "Visits worse than the best aim. Hover or tap the board to price any spot."}
+          </div>
         </div>
       </section>
 
-      <section className="readout" aria-live="polite">
+      {!learning && <section className="readout" aria-live="polite">
         {result && bestOut && (
           <div className="card">
             <p className="label" style={{ margin: 0 }}>Best aim</p>
@@ -749,14 +994,80 @@ export function App() {
             </ul>
           </div>
         )}
-      </section>
+      </section>}
+
+      {learning && <section className="readout" aria-live="polite">
+        {learnResult && learnOut && (
+          <div className="card">
+            <p className="label" style={{ margin: 0 }}>Best aim</p>
+            <h2>{prettyName(pts.names[pts.name[learnResult.best]])}</h2>
+            <dl className="stats">
+              <div className="stat"><dt>Visits left</dt><dd>{visits(learnResult.q[learnResult.best])}</dd></div>
+              <div className="stat"><dt>Check out now</dt><dd>{pct(learnOut.checkout)}</dd></div>
+              <div className="stat"><dt>Bust</dt><dd>{pct(learnOut.bust)}</dd></div>
+            </dl>
+          </div>
+        )}
+        <div className="card">
+          <p className="label" style={{ margin: 0 }}>What it has learned</p>
+          {belief ? <>
+            {/* before any darts, the average the player gave (the prior's median can differ at the ends of the range) */}
+            <div className="avg">
+              <b>{Math.round(learned ? belief.average : wantAvg)}</b>
+              <span>{bandName(learned ? belief.average : wantAvg)} average</span>
+            </div>
+            <p className="range">
+              {learned === 0
+                ? "Nothing yet: this is the average you gave. Enter darts and it will move."
+                : `Probably between ${Math.round(belief.lo)} and ${Math.round(belief.hi)}, from ${learned} dart${learned === 1 ? "" : "s"}.`}
+            </p>
+            <p className="range">
+              {belief.heavy >= 0.65
+                ? `Throw: mostly tight, with the odd wild dart (heavy-tailed, ${pct(belief.heavy)} likely).`
+                : belief.heavy <= 0.35
+                  ? `Throw: an even spread (round, ${pct(1 - belief.heavy)} likely).`
+                  : "Throw: not sure yet whether it's an even spread or mostly tight with the odd wild dart."}
+            </p>
+          </> : <p className="hint">Loading…</p>}
+          <label className="toggle">
+            <input type="checkbox" checked={learnOn} onChange={(e) => setLearnOn(e.target.checked)} />
+            Learn from my darts
+          </label>
+          {!confirmForget
+            ? <button type="button" className="linkish" disabled={!log.length} onClick={() => setConfirmForget(true)}>Forget what it has learned</button>
+            : <div className="row">
+                <button type="button" className="linkish danger" onClick={forget}>Forget {log.length} darts</button>
+                <button type="button" className="linkish" onClick={() => setConfirmForget(false)}>Keep them</button>
+              </div>}
+          <p className="hint">
+            Kept in this browser only. Darts from earlier sessions count for less, so it follows your current form.
+          </p>
+        </div>
+        {legsDone.length > 0 && (
+          <div>
+            <p className="label">Legs</p>
+            <ul className="legs">
+              {legsDone.slice(-8).reverse().map((l, k) => (
+                <li key={`${l.leg}-${k}`}><span>Leg {l.leg}</span><span>{l.visits} visits · {l.darts} darts</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>}
       </>}
 
       <footer className="foot">
         <p>
           Solved exactly as a Markov decision process over every score, dart and visit start, minimising the
-          number of visits to finish. Each standard is a round, unbiased throw whose spread gives that
-          three-dart average; real throws are a little more heavy-tailed, which mostly matters at the finish.
+          number of visits to finish, at 35 standards across four throw shapes, each unbiased (no pull to one
+          side). An average between two solved standards blends the two nearest, which agrees with an exact
+          solve to within about a thousandth of a visit per aim on average.
+        </p>
+        <p>
+          Learn as you play keeps a belief over the solved standards (round and heavy-tailed throws, with blends
+          between neighbouring standards), updates it from every dart you enter, and aims where the expected visits
+          averaged over that belief are lowest. On simulated players it matched an exact research grid, and it
+          allows for the odd mistyped dart.
         </p>
         <p>
           The method is explained in <a href={BLOG_POST}>Count visits, not darts</a>.

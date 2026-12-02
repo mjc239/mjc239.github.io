@@ -45,6 +45,7 @@ export function value(L, u, d, s) {
 
 /** The solver's best aiming point (an index into points.json) for (u, d, s). */
 export function policy(L, u, d, s) {
+  if (L.blend) return blendedPolicy(L, u, d, s);
   const m = L.man;
   let i;
   if (d === 1) i = L.pol1[u];
@@ -63,40 +64,122 @@ export function visitsToFinish(L, u, d, s) {
  * Visits to finish (counting the visit in progress) after aiming at each point
  * from (u, d, s) and playing perfectly afterwards. Float64Array, one per point.
  */
-export function aimValues(L, u, d, s) {
-  const m = L.man;
-  const S = m.scores;
-  const ns = S.length;
-  const nc = m.checkout_scores.length;
-  const n = m.n_points;
+function stateTerms(L, u, d, s) {
+  const S = L.man.scores;
   // Continuation value for each score that leaves a legal remainder.
   const cols = [];
   const w = [];
-  for (let j = 0; j < ns; j++) {
+  for (let j = 0; j < S.length; j++) {
     if (S[j] > u - 2) break; // scores are sorted
     cols.push(j);
     w.push(d === 3 ? L.V1[u - S[j]] : value(L, u - S[j], d + 1, s));
   }
   for (const x of w) if (!Number.isFinite(x)) throw new Error(`no value for a state reached from ${u}/${d}/${s}`);
-  const co = L.coCol.has(u) ? L.coCol.get(u) : -1;
-  const back = L.V1[s];
-  const base = d === 1 ? 1 : 0;
-  const shown = d > 1 ? 1 : 0; // count the visit already under way
-  const out = new Float64Array(n);
-  const P = L.P;
-  for (let i = 0; i < n; i++) {
-    const row = i * ns;
-    let acc = 0;
-    let legal = 0;
-    for (let k = 0; k < cols.length; k++) {
-      const p = P[row + cols[k]] * L.inv;
-      acc += p * w[k];
-      legal += p;
+  return {
+    cols, w,
+    co: L.coCol.has(u) ? L.coCol.get(u) : -1,
+    back: L.V1[s],
+    base: d === 1 ? 1 : 0,
+    shown: d > 1 ? 1 : 0, // count the visit already under way
+  };
+}
+
+function valueAt(L, t, i) {
+  const ns = L.man.scores.length;
+  const nc = L.man.checkout_scores.length;
+  const row = i * ns;
+  let acc = 0;
+  let legal = 0;
+  for (let k = 0; k < t.cols.length; k++) {
+    const p = L.P[row + t.cols[k]] * L.inv;
+    acc += p * t.w[k];
+    legal += p;
+  }
+  const out = t.co >= 0 ? L.CO[i * nc + t.co] * L.inv : 0;
+  return t.base + acc + (1 - legal - out) * t.back + t.shown;
+}
+
+export function aimValues(L, u, d, s) {
+  return aimValuesPV(L, L, u, d, s);
+}
+
+/**
+ * aimValues with the outcome probabilities of level Lp and the value tables of
+ * level Lv. The value of an aim is bilinear in (probabilities, values), so a
+ * mix of two levels A and B with weight w on B is exactly
+ *   (1-w)^2 PV(A,A) + w(1-w) [PV(A,B) + PV(B,A)] + w^2 PV(B,B),
+ * which is how learn.js prices blended levels without building their tables.
+ */
+export function aimValuesPV(Lp, Lv, u, d, s) {
+  const t = stateTerms(Lv, u, d, s);
+  const out = new Float64Array(Lp.man.n_points);
+  for (let i = 0; i < out.length; i++) out[i] = valueAt(Lp, t, i);
+  return out;
+}
+
+// ------------------------------------------------------------ blending
+
+/**
+ * For each aiming point, itself and the grid points around it (3 x 3), as an
+ * Int32Array of n_points * 9 with -1 for points off the grid.
+ */
+export function gridNeighbours(pts) {
+  const st = pts.stride_mm;
+  let minX = Infinity, minY = Infinity;
+  for (let i = 0; i < pts.x.length; i++) { minX = Math.min(minX, pts.x[i]); minY = Math.min(minY, pts.y[i]); }
+  const gx = pts.x.map((x) => Math.round((x - minX) / st));
+  const gy = pts.y.map((y) => Math.round((y - minY) / st));
+  const cell = new Map();
+  gx.forEach((x, i) => cell.set(x * 100000 + gy[i], i));
+  const out = new Int32Array(pts.x.length * 9).fill(-1);
+  for (let i = 0; i < gx.length; i++) {
+    let k = 0;
+    for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+      const j = cell.get((gx[i] + dx) * 100000 + gy[i] + dy);
+      if (j !== undefined) out[i * 9 + k++] = j;
     }
-    const out_ = co >= 0 ? L.CO[i * nc + co] * L.inv : 0;
-    out[i] = base + acc + (1 - legal - out_) * back + shown;
   }
   return out;
+}
+
+/**
+ * A level between two solved ones: outcome probabilities and values mixed with
+ * weight w on B (linear in log sigma; checked in solver/check_interpolation.py).
+ * It behaves like a level everywhere. Its best aim in a situation is the best,
+ * under the mix, of the two levels' own best aims and the points around them.
+ */
+export function blendLevels(A, B, w, nbr) {
+  const mix = (a, b, scale) => {
+    const out = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i++) out[i] = ((1 - w) * a[i] + w * b[i]) * scale;
+    return out;
+  };
+  return {
+    P: mix(A.P, B.P, A.inv), CO: mix(A.CO, B.CO, A.inv),
+    V1: mix(A.V1, B.V1, 1), V2tab: mix(A.V2tab, B.V2tab, 1), V3tab: mix(A.V3tab, B.V3tab, 1),
+    V2low: mix(A.V2low, B.V2low, 1), V3low: mix(A.V3low, B.V3low, 1),
+    man: A.man, coCol: A.coCol, width: A.width, inv: 1,
+    blend: { A, B, w, nbr }, _pol: new Map(),
+  };
+}
+
+function blendedPolicy(L, u, d, s) {
+  const key = (u * 4 + d) * 1024 + s;
+  if (L._pol.has(key)) return L._pol.get(key);
+  const { A, B, nbr } = L.blend;
+  const cands = new Set();
+  for (const c of [policy(A, u, d, s), policy(B, u, d, s)]) {
+    for (let k = 0; k < 9; k++) if (nbr[c * 9 + k] >= 0) cands.add(nbr[c * 9 + k]);
+  }
+  const t = stateTerms(L, u, d, s);
+  let best = -1;
+  let bestV = Infinity;
+  for (const i of [...cands].sort((a, b) => a - b)) {
+    const v = valueAt(L, t, i);
+    if (v < bestV) { bestV = v; best = i; }
+  }
+  L._pol.set(key, best);
+  return best;
 }
 
 /** What one dart aimed at point i does from score u. */

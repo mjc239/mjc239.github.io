@@ -5,7 +5,7 @@ require and the dart in your hand. The board is coloured by what each aiming
 spot costs in **visits to finish**, solved exactly for a player of that standard.
 It is the interactive companion to the post *Count visits, not darts*.
 
-Two views share the same average and throw-shape controls:
+Three views share the same average control:
 
 - **Board**: the heat map for one situation (score left, dart in hand, and the
   score the visit started on when that matters). Hover or tap to price any spot.
@@ -13,6 +13,19 @@ Two views share the same average and throw-shape controls:
   if it lands where you aim) and the real chance of finishing this visit when
   you follow the advice after a miss too. On the live site it has a Print button
   and a print stylesheet; inside an embedded preview the button is hidden.
+- **Learn as you play**: the app keeps score while the player enters each dart
+  (ring, then number), and learns their standard and throw as they go. It keeps a
+  belief over the round and heavy-tailed levels, plus three blends between each
+  pair of neighbours, starting from the average the player gives. Each dart
+  updates the belief with a 1% allowance for a mistyped or wild dart. Every
+  aim is priced by rule B: expected visits averaged over the belief. Undo, "aimed
+  somewhere else" (tap the board first), a learning switch and a forget button.
+  The darts, game and stated average are kept in the browser's localStorage, and
+  each earlier session's darts count 0.9 times as much again. `learn.js` holds
+  the logic, with no React; `LEARNING_CHECK.md` is the simulation behind its
+  settings.
+
+The Board and Checkout chart views also have the throw-shape control.
 
 Four throw shapes, all matched to the same throwing standards:
 
@@ -25,6 +38,17 @@ Four throw shapes, all matched to the same throwing standards:
 
 The exporter checks the tall and wide files point the right way (a tall group
 is better at the side doubles than at D20).
+
+**The average is continuous.** Between two solved levels, the app blends them
+with a weight linear in the average (which is linear in log sigma between
+neighbouring levels): outcome probabilities and value tables are mixed, and the
+board is priced from the mix. For the checkout chart, which needs an aim in about
+25,000 situations, each situation's aim is the best under the mix among the two
+levels' own best aims and the aiming points around them (at most 18
+candidates). `solver/check_interpolation.py` predicts each solved level from its
+neighbours two steps away and prices every blended decision under the exact
+tables; at the real spacing, checked against exact intermediate solves, the
+blend gives up at most about 0.0005 visits per aim on average.
 
 Same layout and tooling as `_apps/yahtzee`.
 
@@ -48,7 +72,13 @@ on the quantised tables, must reproduce the solver's own values (to within
 - `_apps/darts/` (this directory) — source. Jekyll ignores underscored dirs.
   - `DartsAimAdvisor.jsx` — the app (one React component, CSS in a `<style>` block).
   - `engine.js` — values of every aiming point from the tables. No React; tested in Node.
-  - `test_engine.mjs` + `test_fixture.json` — `npm test`; the fixture comes from `solver/make_fixture.py`.
+  - `learn.js` — learn as you play: the belief, its update, rule B's aim values, and keeping score.
+    No React; tested in Node.
+  - `test_engine.mjs` + `test_fixture.json` — `npm test`; the fixture comes from `solver/make_fixture.py`
+    and includes blended levels and a learning sequence, computed independently of `learn.js`.
+  - `solver/check_interpolation.py` — prices the slider's blending against solved levels.
+  - `solver/check_learning.py` — replays DartsStrats notebook 27 on the app's own levels
+    (needs a DartsStrats checkout); `LEARNING_CHECK.md` is the write-up.
   - `solver/export_tables.py` — solves each level and writes `apps/darts/data/`.
 - `apps/darts/` — what gets served, at <https://mjc239.github.io/apps/darts/>.
   - `index.html` — static shell. `app.js` — esbuild bundle (committed build output).
