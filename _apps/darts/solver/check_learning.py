@@ -56,6 +56,7 @@ TRUTHS = {
     "heavy-tailed 15 mm (nu 2.3)": dict(sigma=15.0, nu=2.3),
     "heavy-tailed 9 mm (nu 4)": dict(sigma=9.0, nu=4.0),
     "tall 15 mm (1.5 : 1)": dict(Sigma=[[15.0 ** 2 / 1.5, 0.0], [0.0, 15.0 ** 2 * 1.5]]),
+    "round 6 mm": dict(sigma=6.0),
 }
 # (name, truth, stated sigma: one of the app's round levels, typo rate)
 SCENARIOS = [
@@ -68,6 +69,7 @@ SCENARIOS = [
     ("heavy-tailed county, says county", "heavy-tailed 9 mm (nu 4)", 10.0, 0.0),
     ("tall league, says league", "tall 15 mm (1.5 : 1)", 16.0, 0.0),
     ("league, says league, 2% typos", "round 15 mm", 16.0, 0.02),
+    ("world class, says world class", "round 6 mm", 6.5, 0.0),
 ]
 RULES = ["oracle", "fixed", "B", "B, no allowance", "B, round only", "B, all shapes", "research grid",
          "B, with blends"]
@@ -164,14 +166,21 @@ def build(jobs):
 
 
 def prior(sig, fam, stated):
-    """Lognormal over each shape's levels around the stated standard; the shapes share equally."""
-    z = (np.log(sig) - np.log(stated)) / np.log(SPREAD)
-    w = np.exp(-0.5 * z * z)
-    out = np.zeros_like(w)
+    """
+    A lognormal around the stated standard (spread SPREAD), each level taking the
+    probability of its own cell in log sigma (halfway to its neighbours, the end
+    cells running to infinity), the shapes sharing equally: learn.js's prior.
+    """
+    from scipy.special import ndtr
+    out = np.zeros(len(sig))
     shapes = np.unique(fam)
     for f in shapes:
-        m = fam == f
-        out[m] = w[m] / w[m].sum() / len(shapes)
+        idx = np.flatnonzero(fam == f)
+        idx = idx[np.argsort(sig[idx])]
+        ls = np.log(sig[idx])
+        edges = np.r_[-np.inf, (ls[1:] + ls[:-1]) / 2, np.inf]
+        cdf = ndtr((edges - np.log(stated)) / np.log(SPREAD))
+        out[idx] = np.diff(cdf) / len(shapes)
     return out
 
 

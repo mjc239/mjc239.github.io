@@ -100,9 +100,20 @@ function valueAt(L, t, i) {
 }
 
 export function aimValues(L, u, d, s) {
-  const t = stateTerms(L, u, d, s);
-  const out = new Float64Array(L.man.n_points);
-  for (let i = 0; i < out.length; i++) out[i] = valueAt(L, t, i);
+  return aimValuesPV(L, L, u, d, s);
+}
+
+/**
+ * aimValues with the outcome probabilities of level Lp and the value tables of
+ * level Lv. The value of an aim is bilinear in (probabilities, values), so a
+ * mix of two levels A and B with weight w on B is exactly
+ *   (1-w)^2 PV(A,A) + w(1-w) [PV(A,B) + PV(B,A)] + w^2 PV(B,B),
+ * which is how learn.js prices blended levels without building their tables.
+ */
+export function aimValuesPV(Lp, Lv, u, d, s) {
+  const t = stateTerms(Lv, u, d, s);
+  const out = new Float64Array(Lp.man.n_points);
+  for (let i = 0; i < out.length; i++) out[i] = valueAt(Lp, t, i);
   return out;
 }
 

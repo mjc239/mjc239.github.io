@@ -6,6 +6,9 @@ import {
   makeLevel, aimValues, dartOutcome, isLegalState, startMatters, visitsToFinish,
   policy, checkoutChance, checkoutRoute, blendLevels, gridNeighbours,
 } from "./engine.js";
+import {
+  components, statedSigma, posterior, beliefAimValues, beliefSummary, applyDart, newLeg, dartValue,
+} from "./learn.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const data = join(here, "..", "..", "apps", "darts", "data");
@@ -108,7 +111,52 @@ check(isLegalState(man, 2, 3, 4) && !isLegalState(man, 2, 2, 65) && isLegalState
 check(!isLegalState(man, 100, 2, 123) && isLegalState(man, 100, 3, 123), "23 is two darts, not one");
 check(startMatters(man, 40, 3) && !startMatters(man, 70, 3) && startMatters(man, 100, 2), "when the start matters");
 
+// 4. learn as you play: the belief and rule B, against an independent Python version
+const lf = fixture.learning;
+const comps = components(man);
+check(comps.length === lf.n_components, `components: ${comps.length} vs ${lf.n_components}`);
+check(Math.abs(statedSigma(man, lf.stated) - lf.sigma0) < 1e-9, "stated sigma");
+const levelOf = (fam, k) => level(fam, k);
+const w = posterior(comps, levelOf, lf.sigma0, lf.log, lf.now);
+let worstW = 0;
+w.forEach((x, k) => { worstW = Math.max(worstW, Math.abs(x - lf.weights[k])); });
+check(worstW < 1e-9, `belief weights differ by ${worstW}`);
+const sm = beliefSummary(comps, w);
+check(Math.abs(sm.mean - lf.average) < 1e-9 && Math.abs(sm.heavy - lf.heavy) < 1e-9, "belief summary");
+let worstQ = 0;
+for (const st of lf.states) {
+  const { q } = beliefAimValues(comps, w, levelOf, st.u, st.d, st.s, 1.0);
+  const underWay = st.d > 1 ? 1 : 0;
+  st.idx.forEach((i, k) => { worstQ = Math.max(worstQ, Math.abs(q[i] - underWay - st.q[k])); });
+  check(argmin(q) === st.best, `rule B's aim at ${st.u}/${st.d}/${st.s}: ${argmin(q)} vs ${st.best}`);
+  // the default (99.9% of the belief) picks an aim within a hair of the full one
+  const part = beliefAimValues(comps, w, levelOf, st.u, st.d, st.s).q;
+  check(q[argmin(part)] - q[st.best] < 1e-3, `rule B with 99.9% of the belief at ${st.u}/${st.d}/${st.s}`);
+}
+check(worstQ < 1e-9, `rule B's aim values differ by ${worstQ}`);
+// a component whose level has not loaded is left out, and comes back when it does
+const partial = (fam, k) => (fam === "heavy" && k > 3 ? null : level(fam, k));
+const wp = posterior(comps, partial, lf.sigma0, lf.log, lf.now);
+check(comps.every((c, k) => (c.family === "heavy" && c.k1 > 3 ? wp[k] === 0 : wp[k] > 0)), "unloaded levels get no weight");
+
+// 5. keeping score
+let g = newLeg(null);
+for (const [n, m] of [[20, 3], [20, 3], [20, 3]]) { const v = dartValue(n, m); g = applyDart(g, v.score, v.dbl, "T20"); }
+check(g.u === 321 && g.d === 1 && g.s === 321 && g.visits === 2 && g.last === "visit" && g.darts === 3, "a 180");
+g = { ...newLeg(null), u: 32, s: 32 };
+g = applyDart(g, 16, false, "S16");
+check(g.u === 16 && g.d === 2, "32 -> 16");
+g = applyDart(g, 15, false, "S15");
+check(g.u === 32 && g.d === 1 && g.last === "bust" && g.visits === 2 && g.darts === 2, "leaving 1 is a bust, back to 32");
+g = applyDart({ ...newLeg(null), u: 40, s: 40 }, 40, false, "S20 x2?");
+check(g.last === "bust", "finishing without a double is a bust");
+const bull = dartValue(50, 1);
+check(applyDart({ ...newLeg(null), u: 50, s: 50 }, bull.score, bull.dbl, "Bull").last === "checkout", "the bull finishes 50");
+g = applyDart({ ...newLeg(null), u: 40, s: 40 }, 40, true, "D20");
+check(g.last === "checkout" && g.u === 0, "D20 checks out 40");
+
 console.log(failures ? `${failures} failure(s)`
   : `all good (aim values to ${worst.toExponential(1)}, checkout chances to ${worstChance.toExponential(1)}, ` +
-    `blends to ${worstBlend.toExponential(1)} and ${worstBlendChance.toExponential(1)})`);
+    `blends to ${worstBlend.toExponential(1)} and ${worstBlendChance.toExponential(1)}, ` +
+    `belief to ${worstW.toExponential(1)}, rule B to ${worstQ.toExponential(1)})`);
 process.exit(failures ? 1 : 0);

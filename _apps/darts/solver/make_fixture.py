@@ -140,6 +140,119 @@ def route(lv, pts, start):
     return out, False
 
 
+# ------------------------------------------------------------ learn as you play
+
+LEARN_FAMILIES = ("round", "heavy")
+LEARN_BLENDS = (0.25, 0.5, 0.75)
+SPREAD, EPS, N_OBS, FORGET, GAP_MS = 1.4, 0.01, 57, 0.9, 2 * 3600 * 1000
+LEARN_STATES = [(501, 1, 501), (40, 1, 40), (32, 2, 52), (16, 3, 36)]
+
+
+def norm_cdf(z):
+    """learn.js's normCdf: Numerical Recipes' erfcc, the same formula, so the two agree exactly."""
+    x = -z / np.sqrt(2.0)
+    a = abs(x)
+    t = 1 / (1 + 0.5 * a)
+    r = t * np.exp(-a * a - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (
+        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
+    return 0.5 * (r if x >= 0 else 2 - r)
+
+
+def cell_prior(comps, sigma0, cdf=norm_cdf):
+    """Each component's lognormal probability over its cell in log sigma; families share equally."""
+    out = np.zeros(len(comps))
+    fams = sorted({c["family"] for c in comps})
+    for f in fams:
+        idx = sorted((k for k, c in enumerate(comps) if c["family"] == f), key=lambda k: comps[k]["sigma"])
+        ls = np.log([comps[k]["sigma"] for k in idx])
+        z = lambda v: (v - np.log(sigma0)) / np.log(SPREAD)
+        for n, k in enumerate(idx):
+            lo = 0.0 if n == 0 else cdf(z((ls[n - 1] + ls[n]) / 2))
+            hi = 1.0 if n == len(idx) - 1 else cdf(z((ls[n] + ls[n + 1]) / 2))
+            out[k] = max(hi - lo, 1e-300) / len(fams)
+    return out
+
+
+def learning_fixture(man, models):
+    """
+    The belief after a logged sequence of darts, and rule B's aim values, computed
+    independently of learn.js: blends are built by mixing the tables (learn.js
+    never builds them), and every number is double precision.
+    """
+    comps, tables = [], {}
+    for fam in LEARN_FAMILIES:
+        lv = models[fam]["levels"]
+        for k, l in enumerate(lv):
+            tables[(fam, k)] = read_level(man, os.path.join(DATA, l["file"]))
+        for k, l in enumerate(lv):
+            comps.append(dict(family=fam, k0=k, k1=k, w=0.0, sigma=l["sigma"], average=l["average"]))
+            if k + 1 < len(lv):
+                for w in LEARN_BLENDS:
+                    comps.append(dict(family=fam, k0=k, k1=k + 1, w=w,
+                                      sigma=float(np.exp((1 - w) * np.log(l["sigma"]) + w * np.log(lv[k + 1]["sigma"]))),
+                                      average=(1 - w) * l["average"] + w * lv[k + 1]["average"]))
+
+    def mixed(c):
+        A, B = tables[(c["family"], c["k0"])], tables[(c["family"], c["k1"])]
+        return Level(man, {n: (1 - c["w"]) * A[n] + c["w"] * B[n] for n in ("P", "CO", "V1", "V2tab", "V3tab", "V2low", "V3low")})
+
+    levels = [mixed(c) for c in comps]
+    S, co = list(man["scores"]), {c: k for k, c in enumerate(man["checkout_scores"])}
+
+    def obs(lv, i, score, dbl):
+        cp = lv.L["CO"][i, co[score]] if score in co else 0.0
+        return cp if dbl else max(0.0, lv.L["P"][i, S.index(score)] - cp)
+
+    # the stated average's sigma, log-interpolated between the round levels
+    rl = sorted(models["round"]["levels"], key=lambda l: l["average"])
+    stated = 51.0
+    k = max(j for j in range(len(rl) - 1) if rl[j]["average"] <= stated)
+    f = (stated - rl[k]["average"]) / (rl[k + 1]["average"] - rl[k]["average"])
+    sigma0 = float(np.exp((1 - f) * np.log(rl[k]["sigma"]) + f * np.log(rl[k + 1]["sigma"])))
+
+    # a log: darts from a heavy-tailed player, aimed where a league player would, in two sessions
+    truth = Level(man, tables[("heavy", 2)])
+    guide = Level(man, tables[("round", 5)])
+    rng = np.random.default_rng(11)
+    log, u, d, s, t = [], 501, 1, 501, 0
+    for n in range(16):
+        i = guide.policy(u, d, s)
+        p = truth.L["P"][i]
+        j = int(min(np.searchsorted(np.cumsum(p), rng.random()), len(p) - 1))
+        score = S[j]
+        dbl = bool(score in co and p[j] > 0 and rng.random() < truth.L["CO"][i, co[score]] / p[j])
+        t += 60_000 if n != 7 else 3 * 3600 * 1000      # a long break after the 7th dart
+        log.append(dict(i=int(i), score=int(score), dbl=dbl, t=t, learn=(n != 3)))
+        if score <= u - 2:
+            u -= score
+            d, s = (1, u) if d == 3 else (d + 1, s)
+        else:
+            u, d = s, 1
+    now = t + 60_000
+    ages, age = [0] * len(log), 0
+    for n in range(len(log) - 1, -1, -1):
+        ages[n] = age
+        if n > 0 and log[n]["t"] - log[n - 1]["t"] > GAP_MS:
+            age += 1
+    fam = np.array([c["family"] for c in comps])
+    lw = np.log(cell_prior(comps, sigma0))
+    for e, a in zip(log, ages):
+        if not e["learn"]:
+            continue
+        lw += FORGET ** a * np.log([(1 - EPS) * obs(lv, e["i"], e["score"], e["dbl"]) + EPS / N_OBS for lv in levels])
+    w = np.exp(lw - lw.max())
+    w /= w.sum()
+    out = dict(stated=stated, sigma0=sigma0, log=log, now=now, weights=w.tolist(),
+               n_components=len(comps), average=float(w @ [c["average"] for c in comps]),
+               heavy=float(w[fam == "heavy"].sum()), states=[])
+    # rule B over every component (mass 1), against learn.js with mass 1
+    for (u, d, s) in LEARN_STATES:
+        qbar = sum(wk * lv.q(u, d, s) for wk, lv in zip(w, levels) if wk > 0)
+        idx = list(range(0, man["n_points"], 101)) + [int(np.argmin(qbar))]
+        out["states"].append(dict(u=u, d=d, s=s, best=int(np.argmin(qbar)), idx=idx, q=[float(qbar[i]) for i in idx]))
+    return out
+
+
 def main():
     man = json.load(open(os.path.join(DATA, "levels.json")))
     pts = json.load(open(os.path.join(DATA, "points.json")))
@@ -174,7 +287,8 @@ def main():
             r, fin = route(M, pts, start)
             blends.append(dict(model=mid, lo=lo, hi=hi, w=w, start=start,
                                chance=float(M.checkout_chance(start)), route=r, finishes=fin))
-    json.dump(dict(cases=cases, chances=chances, routes=routes, blends=blends), open(OUT, "w"))
+    learning = learning_fixture(man, models)
+    json.dump(dict(cases=cases, chances=chances, routes=routes, blends=blends, learning=learning), open(OUT, "w"))
     print(f"wrote {len(cases)} cases, {len(chances)} checkout chances, {len(routes)} routes "
           f"and {len(blends)} blended checks to {os.path.relpath(OUT)}")
 
