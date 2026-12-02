@@ -69,17 +69,26 @@ SCENARIOS = [
     ("tall league, says league", "tall 15 mm (1.5 : 1)", 16.0, 0.0),
     ("league, says league, 2% typos", "round 15 mm", 16.0, 0.02),
 ]
-RULES = ["oracle", "fixed", "B", "B, no allowance", "B, round only", "B, all shapes", "research grid"]
+RULES = ["oracle", "fixed", "B", "B, no allowance", "B, round only", "B, all shapes", "research grid",
+         "B, with blends"]
 # rule -> (belief, allowance)
 BELIEF_OF = {"B": ("app2", EPS), "B, no allowance": ("app2", 0.0), "B, round only": ("round", EPS),
-             "B, all shapes": ("app4", EPS), "research grid": ("grid", 0.0)}
+             "B, all shapes": ("app4", EPS), "research grid": ("grid", 0.0),
+             "B, with blends": ("app2blend", EPS)}
+BLENDS = (0.25, 0.5, 0.75)   # virtual levels between each pair of neighbouring levels
 
 BELIEFS = {}      # name -> (ModelSet, sigma per model, family per model)
 TRUTH_SETS = {}
 
 
-def app_models(man, families):
-    """The app's quantised levels as one darts.adaptive.ModelSet, read from the shipped files."""
+def app_models(man, families, blends=()):
+    """
+    The app's quantised levels as one darts.adaptive.ModelSet, read from the shipped files.
+
+    blends adds virtual levels between each pair of neighbouring levels of a shape,
+    mixed exactly as the app's slider mixes them (outcome probabilities and
+    values, with weight w on the second), at sigma interpolated in log sigma.
+    """
     from darts.adaptive import ModelSet
     from make_fixture import DATA, read_level
     S = np.array(man["scores"], dtype=np.int64)
@@ -88,17 +97,28 @@ def app_models(man, families):
     for model in man["models"]:
         if model["id"] not in families:
             continue
-        for lv in model["levels"]:
-            tabs.append(read_level(man, os.path.join(DATA, lv["file"])))
-            sig.append(lv["sigma"])
+        mt = [read_level(man, os.path.join(DATA, lv["file"])) for lv in model["levels"]]
+        ms = [lv["sigma"] for lv in model["levels"]]
+        for k, (t, sg) in enumerate(zip(mt, ms)):
+            tabs.append(t)
+            sig.append(sg)
             fam.append(model["id"])
+            if k + 1 < len(mt):
+                for w in blends:
+                    tabs.append({n: (1 - w) * t[n] + w * mt[k + 1][n] for n in
+                                 ("P", "CO", "V1", "V2tab", "V3tab", "V2low", "V3low")})
+                    sig.append(float(np.exp((1 - w) * np.log(sg) + w * np.log(ms[k + 1]))))
+                    fam.append(model["id"])
     m = ModelSet.__new__(ModelSet)
     m.S = S
     m.P = np.stack([t["P"] for t in tabs])
     m.CP = np.zeros_like(m.P)
     m.CP[:, :, co_idx] = np.stack([t["CO"] for t in tabs])
-    for name in ("V1", "V2tab", "V3tab", "V2low", "V3low", "pol1", "pol2tab", "pol3tab", "pol2low", "pol3low"):
+    for name in ("V1", "V2tab", "V3tab", "V2low", "V3low"):
         setattr(m, name, np.stack([t[name] for t in tabs]))
+    if not blends:   # a blend has no stored aims of its own; only "fixed" reads them
+        for name in ("pol1", "pol2tab", "pol3tab", "pol2low", "pol3low"):
+            setattr(m, name, np.stack([t[name] for t in tabs]))
     m.u2, m.u3 = man["u2_indep"], man["u3_indep"]
     m.K, m.n = m.P.shape[:2]
     m._co_col = {int(c): int(i) for c, i in zip(man["checkout_scores"], co_idx)}
@@ -135,6 +155,7 @@ def build(jobs):
         for name, fams in [("app2", ("round", "heavy")), ("round", ("round",)),
                            ("app4", ("round", "heavy", "tall", "wide"))]:
             BELIEFS[name] = app_models(man, fams)
+        BELIEFS["app2blend"] = app_models(man, ("round", "heavy"), BLENDS)
         solved = g.get()
         TRUTH_SETS.update(dict(t.get()))
     BELIEFS["grid"] = (ModelSet(solved), np.r_[grid, grid], np.array(["round"] * len(grid) + ["heavy"] * len(grid)))
@@ -232,7 +253,7 @@ def summarise(df):
     tab = per.groupby("scenario").mean().reindex(names)[RULES[1:]]
     print("\nExtra visits per leg over the oracle (mean over all legs of a session, then sessions)")
     print(tab.to_string(float_format=lambda x: f"{x:.3f}"))
-    for a in ["fixed", "B, no allowance", "B, round only", "B, all shapes", "research grid"]:
+    for a in ["fixed", "B, no allowance", "B, round only", "B, all shapes", "research grid", "B, with blends"]:
         d = (per[a] - per["B"]).groupby("scenario").agg(["mean", "sem"]).reindex(names)
         d["z"] = d["mean"] / d["sem"]
         print(f"\n{a} minus B (paired over sessions; positive = B better)")
@@ -259,6 +280,7 @@ def main():
     ap.add_argument("--legs", type=int, default=10)
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--summary-only", action="store_true", help="re-print the summary from the saved legs")
+    ap.add_argument("--rules", nargs="*", help="play only these rules and merge them into the saved legs")
     args = ap.parse_args()
     sys.path.insert(0, os.path.abspath(args.darts_repo))
     sys.path.insert(0, HERE)
@@ -269,7 +291,8 @@ def main():
     t0 = time.perf_counter()
     build(args.jobs)
     print(f"built: app beliefs, {len(TRUTH_SETS)} true throws and the research grid in {time.perf_counter() - t0:.0f}s", flush=True)
-    tasks = [(i, r, s, args.legs) for r in reversed(RULES) for i in range(len(SCENARIOS)) for s in range(args.sessions)]
+    rules = args.rules or RULES
+    tasks = [(i, r, s, args.legs) for r in reversed(rules) for i in range(len(SCENARIOS)) for s in range(args.sessions)]
     out = []
     t0 = time.perf_counter()
     with Pool(args.jobs) as pool:
@@ -277,7 +300,11 @@ def main():
             out.extend(rows)
             if (k + 1) % max(1, len(tasks) // 10) == 0:
                 print(f"  {k + 1}/{len(tasks)} sessions, {time.perf_counter() - t0:.0f}s", flush=True)
-    df = pd.DataFrame(out).sort_values(["scenario", "rule", "session", "leg"])
+    df = pd.DataFrame(out)
+    if args.rules and os.path.exists(OUT):
+        old = pd.read_csv(OUT)
+        df = pd.concat([old[~old.rule.isin(rules)], df])
+    df = df.sort_values(["scenario", "rule", "session", "leg"])
     df.to_csv(OUT, index=False, float_format="%.6g")
     print(f"played {len(tasks)} sessions in {time.perf_counter() - t0:.0f}s; wrote {OUT}")
     summarise(df)
