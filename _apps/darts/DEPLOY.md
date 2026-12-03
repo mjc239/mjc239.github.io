@@ -5,7 +5,7 @@ require and the dart in your hand. The board is coloured by what each aiming
 spot costs in **visits to finish**, solved exactly for a player of that standard.
 It is the interactive companion to the post *Count visits, not darts*.
 
-Three views share the same average control:
+Four views share the same average control:
 
 - **Board**: the heat map for one situation (score left, dart in hand, and the
   score the visit started on when that matters). Hover or tap to price any spot.
@@ -24,8 +24,19 @@ Three views share the same average control:
   each earlier session's darts count 0.9 times as much again. `learn.js` holds
   the logic, with no React; `LEARNING_CHECK.md` is the simulation behind its
   settings.
+- **Against an opponent**: the same situation plus the opponent's average, throw
+  shape and score. Each player's chance of needing each number of visits comes
+  from their own level's best aims (a visit-by-visit Markov chain, about 0.1 s
+  per level, 0.3 s for a blend), and the leg is priced as a race between them.
+  With 181 or less left at the start of the visit, or when the race gives the
+  player less than 50%, the rest of the visit is planned to maximise the race
+  chance after it (every aiming point, about 0.15 s) and the board shows chance
+  of winning; otherwise it shows the usual visits. This is DartsStrats notebook
+  31's switching rule, which recovered 92-94% of what ignoring the opponent costs
+  against the exact two-player game. `twoplayer.js` holds the logic, with no
+  React.
 
-The Board and Checkout chart views also have the throw-shape control.
+The Board, Checkout chart and Against an opponent views also have the throw-shape control.
 
 Four throw shapes, all matched to the same throwing standards:
 
@@ -74,6 +85,8 @@ on the quantised tables, must reproduce the solver's own values (to within
   - `engine.js` — values of every aiming point from the tables. No React; tested in Node.
   - `learn.js` — learn as you play: the belief, its update, rule B's aim values, and keeping score.
     No React; tested in Node.
+  - `twoplayer.js` — against an opponent: visit distributions, the race, and a visit planned
+    against it. No React; tested in Node (including the race from 501 v 501 against DartsStrats).
   - `test_engine.mjs` + `test_fixture.json` — `npm test`; the fixture comes from `solver/make_fixture.py`
     and includes blended levels and a learning sequence, computed independently of `learn.js`.
   - `solver/check_interpolation.py` — prices the slider's blending against solved levels.
