@@ -9,6 +9,7 @@ import {
 import {
   components, statedSigma, posterior, beliefAimValues, beliefSummary, applyDart, newLeg, dartValue,
 } from "./learn.js";
+import { raceTables, raceWin, meanVisits, endValues, planVisit, playTheOpponent } from "./twoplayer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const data = join(here, "..", "..", "apps", "darts", "data");
@@ -154,6 +155,49 @@ const bull = dartValue(50, 1);
 check(applyDart({ ...newLeg(null), u: 50, s: 50 }, bull.score, bull.dbl, "Bull").last === "checkout", "the bull finishes 50");
 g = applyDart({ ...newLeg(null), u: 40, s: 40 }, 40, true, "D20");
 check(g.last === "checkout" && g.u === 0, "D20 checks out 40");
+
+// 6. against an opponent: the race and a visit planned against it
+{
+  const k13 = models.round.levels.findIndex((l) => l.sigma === 13);
+  const L13 = level("round", k13);
+  const T = raceTables(L13);
+  let worstMean = 0;
+  for (let u = 2; u <= 501; u++) worstMean = Math.max(worstMean, Math.abs(meanVisits(T, u) - L13.V1[u]));
+  check(worstMean < 2e-3, `race visits match the value table (${worstMean})`);
+  // W(u, v) + W(v, u) = 1 + P(both need the same number of visits)
+  for (const [u, v] of [[501, 501], [301, 120], [40, 170], [2, 3]]) {
+    let tie = 0;
+    for (let n = 1; n <= 200; n++) tie += T.f[n * T.W + u] * T.f[n * T.W + v];
+    check(Math.abs(raceWin(T, T, u, v) + raceWin(T, T, v, u) - 1 - tie) < 1e-9, `race symmetry at ${u} v ${v}`);
+  }
+  // DartsStrats notebook 31: a 13 mm round thrower's race from 501 v 501 is 0.58555
+  check(Math.abs(raceWin(T, T, 501, 501) - 0.58555) < 5e-4, `race at 501 v 501 (${raceWin(T, T, 501, 501)})`);
+  // a better opponent makes it worse
+  const Tpro = raceTables(level("round", models.round.levels.length - 1));
+  check(raceWin(T, Tpro, 501, 501) < raceWin(T, T, 501, 501) - 0.2, "a much better opponent");
+  // last dart: the plan is the end values averaged over where the dart lands
+  const E = endValues(T, T, 60);
+  const q3 = planVisit(L13, E, 40, 3, 100);
+  const i = policy(L13, 40, 3, 100);
+  const ns = man.scores.length;
+  let want = 0, legal = 0;
+  for (let j = 0; j < ns && man.scores[j] <= 38; j++) {
+    const p = L13.P[i * ns + j] / man.scale;
+    want += p * E[40 - man.scores[j]];
+    legal += p;
+  }
+  const c = L13.CO[i * man.checkout_scores.length + L13.coCol.get(40)] / man.scale;
+  want += c + Math.max(0, 1 - legal - c) * E[100]; // 16-bit tables can sum a hair over 1
+  check(Math.abs(q3[i] - want) < 1e-12, `last-dart plan (${q3[i]} v ${want}, legal ${legal}, checkout ${c})`);
+  // a whole visit planned against the race is at least as good, under the race, as the one-player aim
+  for (const [u, v] of [[100, 32], [501, 60], [170, 40]]) {
+    const q = planVisit(L13, endValues(T, T, v), u, 1, u);
+    let b = 0;
+    for (let k = 1; k < q.length; k++) if (q[k] > q[b]) b = k;
+    check(q[b] >= q[policy(L13, u, 1, u)] - 1e-12 && q[b] <= 1 + 1e-9, `planned visit at ${u} v ${v}`);
+  }
+  check(playTheOpponent(181, 0.9) && !playTheOpponent(182, 0.6) && playTheOpponent(400, 0.4), "switching rule");
+}
 
 console.log(failures ? `${failures} failure(s)`
   : `all good (aim values to ${worst.toExponential(1)}, checkout chances to ${worstChance.toExponential(1)}, ` +

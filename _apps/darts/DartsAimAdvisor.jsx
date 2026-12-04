@@ -7,9 +7,12 @@ import {
   components, statedSigma, posterior, beliefAimValues, beliefSummary, beliefOutcome,
   applyDart, newLeg, dartValue, dartLabel, FAMILIES,
 } from "./learn.js";
+import { raceTables, raceWin, endValues, planVisit, playTheOpponent, RACE_BELOW } from "./twoplayer.js";
 
 const DATA = "data/";
 const BLOG_POST = "https://mjc239.github.io/count-visits-not-darts/";
+const OPP_POST = "https://mjc239.github.io/does-alice-need-to-watch-bob/";
+const OPP_START = { score: 50, dart: 3, start: 110, opp: 32 }; // on 50, last dart, opponent on a finish: go for the bull
 const PRESETS = [501, 170, 100, 61, 50, 40, 32, 2];
 const START_LEVEL_AVERAGE = 51; // open on a league player...
 const START_SCORE = 40; // ...requiring 40
@@ -18,6 +21,9 @@ const LOAD_RATIO = 2.2; // learning fetches the levels within this factor in sig
 
 // Visits worse than the best aim, at each colour stop (equally spaced in the key).
 const STOPS = [0, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
+// Against an opponent the board shows chance of winning: a loss of x in win
+// probability sits where 10x visits would (stops at 0.2 to 10 percentage points).
+const WIN_TO_KEY = 10;
 
 const CSS = `
 :root {
@@ -311,6 +317,19 @@ function useColourScheme() {
   return tick;
 }
 
+function levelBlend(levels, fam, br, nbr) {
+  if (!br || !nbr) return null;
+  const A = levels[`${fam}/${br.k0}`];
+  const B = levels[`${fam}/${br.k1}`];
+  if (!A || !B) return null;
+  const w = Math.round(br.w * 1000) / 1000;
+  if (w === 0 || A === B) return A;
+  if (w === 1) return B;
+  return blendLevels(A, B, w, nbr);
+}
+
+const points = (p) => `${(100 * p).toFixed(1)} pts`;
+
 /** The best aim, and the best aim within each other named target, for a set of aim values. */
 function ranked(q, pts) {
   let best = 0;
@@ -419,6 +438,12 @@ export function App() {
   const [undo, setUndo] = useState([]); // earlier { game, logLen, legsLen }
   const [confirmForget, setConfirmForget] = useState(false);
   const [restored, setRestored] = useState(false);
+  // against an opponent
+  const [oppAvg, setOppAvg] = useState(START_LEVEL_AVERAGE);
+  const [oppModelId, setOppModelId] = useState("round");
+  const [oppScore, setOppScore] = useState(OPP_START.opp);
+  const [oppText, setOppText] = useState(String(OPP_START.opp));
+  const [oppVisited, setOppVisited] = useState(false);
   const pending = useRef(new Set());
   const scheme = useColourScheme();
 
@@ -524,6 +549,25 @@ export function App() {
   if (fresh) lastL.current = fresh;
   const L = fresh || lastL.current;
 
+  // ---- against an opponent: their level, both players' race tables
+  const twoP = view === "opp";
+  const oppModel = man ? man.models.find((x) => x.id === oppModelId) || man.models[0] : null;
+  const oLevels = oppModel ? oppModel.levels : [];
+  const oAvgLo = oLevels.length ? oLevels[0].average : 0;
+  const oAvgHi = oLevels.length ? oLevels[oLevels.length - 1].average : 0;
+  const oAvg = oLevels.length ? Math.min(oAvgHi, Math.max(oAvgLo, oppAvg)) : oppAvg;
+  const oBr = oLevels.length ? bracket(oLevels, oAvg) : null;
+  useEffect(() => {
+    if (!twoP || !oBr) return;
+    loadLevel(oppModel.id, oBr.k0);
+    loadLevel(oppModel.id, oBr.k1);
+  }, [twoP, oppModel, oBr && oBr.k0, oBr && oBr.k1, loadLevel]);
+  const LO = useMemo(() => (twoP ? levelBlend(levels, oppModel && oppModel.id, oBr && { ...oBr, w: Math.round(oBr.w * 1000) / 1000 }, nbr) : null),
+    // levels: a newly loaded file; the rounded weight keeps the blend stable while dragging within a step
+    [twoP, levels, oppModel, oBr && oBr.k0, oBr && oBr.k1, oBr && Math.round(oBr.w * 1000), nbr]);
+  const raceMe = useMemo(() => (twoP && fresh ? raceTables(fresh) : null), [twoP, fresh]);
+  const raceOpp = useMemo(() => (twoP && LO ? raceTables(LO) : null), [twoP, LO]);
+
   const switchModel = (id) => {
     setModelId(id);
     setPinned(null);
@@ -568,6 +612,18 @@ export function App() {
     if (!L || !legal) return null;
     return ranked(aimValues(L, score, dart, s), pts);
   }, [L, legal, score, dart, s, pts]);
+
+  // Against an opponent: the race's chance at the start of this visit decides
+  // whether to plan the visit against the opponent (the pilot's switching rule).
+  const opp = useMemo(() => {
+    if (!twoP || !raceMe || !raceOpp || !legal || !result || !fresh) return null;
+    const startWin = raceWin(raceMe, raceOpp, s, oppScore);
+    const vsOpp = playTheOpponent(s, startWin);
+    const win = planVisit(fresh, endValues(raceMe, raceOpp, oppScore), score, dart, s);
+    const neg = Float64Array.from(win, (x) => -x);
+    const shown = vsOpp ? ranked(neg, pts) : result;
+    return { startWin, vsOpp, win, shown, chance: win[shown.best] };
+  }, [twoP, raceMe, raceOpp, legal, result, fresh, s, oppScore, score, dart, pts]);
 
   // ---- learn as you play: the belief, rule B's aim, and the levels it needs
   const learning = view === "learn";
@@ -637,8 +693,9 @@ export function App() {
     setConfirmForget(false);
   };
 
-  // what the board shows: the solved level's prices, or rule B's under the belief
-  const cur = learning ? learnResult : result;
+  // what the board shows: the solved level's prices, rule B's under the belief, or chances against an opponent
+  const cur = learning ? learnResult : twoP ? (opp ? opp.shown : null) : result;
+  const winKey = twoP && opp && opp.vsOpp; // the board is in win probability, not visits
 
   // heat image
   const heatUrl = useMemo(() => {
@@ -652,14 +709,14 @@ export function App() {
     const img = ctx.createImageData(W, H);
     const qb = cur.q[cur.best];
     for (let i = 0; i < cur.q.length; i++) {
-      const [r, g, b] = rampColour(ramp, keyPosition(cur.q[i] - qb));
+      const [r, g, b] = rampColour(ramp, keyPosition((cur.q[i] - qb) * (winKey ? WIN_TO_KEY : 1)));
       const o = (iy[i] * W + ix[i]) * 4;
       img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
     // scheme: recolour when the theme changes
-  }, [cur, grid, scheme]);
+  }, [cur, grid, scheme, winKey]);
 
   const keyGradient = useMemo(() => {
     if (typeof document === "undefined") return "";
@@ -703,6 +760,24 @@ export function App() {
     }
   };
 
+  // the first visit to the tab opens on a situation where the opponent changes the advice
+  const openOpp = () => {
+    if (!oppVisited) {
+      setScore(OPP_START.score); setScoreText(String(OPP_START.score));
+      setDart(OPP_START.dart);
+      setStart(OPP_START.start); setStartText(String(OPP_START.start));
+      setPinned(null);
+      setOppVisited(true);
+    }
+    setView("opp");
+  };
+  const setOppBoth = (v) => {
+    const n = Math.max(2, Math.min(501, Math.round(v)));
+    setOppScore(n);
+    setOppText(String(n));
+    setPinned(null);
+  };
+
   const showStart = man && startMatters(man, score, dart);
   // when the visit start does not matter, any legal start gives the same advice
   useEffect(() => {
@@ -742,6 +817,7 @@ export function App() {
           <button type="button" role="tab" aria-selected={view === "board"} onClick={() => setView("board")}>Board</button>
           <button type="button" role="tab" aria-selected={view === "chart"} onClick={() => setView("chart")}>Checkout chart</button>
           <button type="button" role="tab" aria-selected={view === "learn"} onClick={() => setView("learn")}>Learn as you play</button>
+          <button type="button" role="tab" aria-selected={twoP} onClick={openOpp}>Against an opponent</button>
         </div>
       </header>
 
@@ -769,7 +845,7 @@ export function App() {
 
         {model && !learning && (
           <div>
-            <p className="label" id="shape-label">Throw shape</p>
+            <p className="label" id="shape-label">{twoP ? "Your throw shape" : "Throw shape"}</p>
             <div className="seg seg-words" role="group" aria-labelledby="shape-label">
               {man.models.map((x) => (
                 <button key={x.id} type="button" aria-pressed={x.id === modelId}
@@ -780,9 +856,40 @@ export function App() {
           </div>
         )}
 
-        {view === "board" && <>
+        {twoP && oppModel && (
+          <div className="card">
+            <p className="label" id="opp-avg-label" style={{ margin: 0 }}>Your opponent</p>
+            <div className="avg"><b>{Math.round(oAvg)}</b><span>{bandName(oAvg)} average</span></div>
+            <input id="opp-avg" type="range" min={Math.ceil(oAvgLo)} max={Math.floor(oAvgHi)} step="1"
+              value={Math.round(oAvg)} aria-labelledby="opp-avg-label"
+              aria-valuetext={`opponent's average ${Math.round(oAvg)}, ${bandName(oAvg)}`}
+              onChange={(e) => { setOppAvg(Number(e.target.value)); setPinned(null); }} />
+            <div className="seg seg-words" role="group" aria-label="Opponent's throw shape">
+              {man.models.map((x) => (
+                <button key={x.id} type="button" aria-pressed={x.id === oppModel.id}
+                  onClick={() => { setOppModelId(x.id); setPinned(null); }}>{x.name}</button>
+              ))}
+            </div>
+            <div className="require">
+              <span className="word" id="opp-label">They require</span>
+              <button type="button" className="step" aria-label="One less" onClick={() => setOppBoth(oppScore - 1)}>−</button>
+              <input id="opp-score" className="score" inputMode="numeric" aria-labelledby="opp-label"
+                value={oppText}
+                onChange={(e) => {
+                  setOppText(e.target.value);
+                  const n = parseInt(e.target.value, 10);
+                  if (n >= 2 && n <= 501) setOppBoth(n);
+                }}
+                onBlur={() => setOppText(String(oppScore))} />
+              <button type="button" className="step" aria-label="One more" onClick={() => setOppBoth(oppScore + 1)}>+</button>
+            </div>
+            <p className="hint">It's your throw. They throw next.</p>
+          </div>
+        )}
+
+        {(view === "board" || twoP) && <>
         <div>
-          <p className="label" id="score-label">Score left</p>
+          <p className="label" id="score-label">{twoP ? "Your score" : "Score left"}</p>
           <div className="require">
             <span className="word">You require</span>
             <button type="button" className="step" aria-label="One less" onClick={() => setScoreBoth(score - 1)}>−</button>
@@ -927,7 +1034,7 @@ export function App() {
         </section>
       )}
 
-      {(view === "board" || learning) && <>
+      {(view === "board" || learning || twoP) && <>
       <section className="board" aria-label="Dartboard heat map">
         <div className="svgwrap">
           <svg ref={svgRef} viewBox="-200 -200 400 400" role="img"
@@ -947,20 +1054,75 @@ export function App() {
             {cur && <Marker x={pts.x[cur.best]} y={pts.y[cur.best]} kind="best" />}
             {cur && focus != null && focus !== cur.best && <Marker x={pts.x[focus]} y={pts.y[focus]} kind="mine" />}
           </svg>
-          {(learning ? !learnResult && game.u > 0 : !L) && <div className="loading">Loading the board…</div>}
+          {(learning ? !learnResult && game.u > 0 : twoP ? legal && !opp : !L) && <div className="loading">Loading the board…</div>}
         </div>
         <div className="key" aria-hidden="true">
           <div className="bar" style={{ background: keyGradient }} />
-          <div className="ticks">{STOPS.map((v, k) => <span key={k}>{k === 0 ? "Best" : k === STOPS.length - 1 ? "1+" : v}</span>)}</div>
+          <div className="ticks">{STOPS.map((v, k) => {
+            const t = winKey ? Math.round(v * WIN_TO_KEY * 10) / 10 : v;
+            return <span key={k}>{k === 0 ? "Best" : k === STOPS.length - 1 ? `${t}+` : t}</span>;
+          })}</div>
           <div className="cap">
             {learning
               ? "Visits worse than the best aim, for the player your darts so far suggest. Tap where you aimed if it wasn't the advice."
-              : "Visits worse than the best aim. Hover or tap the board to price any spot."}
+              : winKey
+                ? "Chance of winning the leg lost against the best aim, in percentage points. Hover or tap the board to price any spot."
+                : "Visits worse than the best aim. Hover or tap the board to price any spot."}
           </div>
         </div>
       </section>
 
-      {!learning && <section className="readout" aria-live="polite">
+      {twoP && <section className="readout" aria-live="polite">
+        {opp && bestOut && (
+          <div className="card">
+            <p className="label" style={{ margin: 0 }}>Best aim</p>
+            <h2>{prettyName(pts.names[pts.name[opp.shown.best]])}</h2>
+            <dl className="stats">
+              <div className="stat"><dt>Your chance</dt><dd>{pct(opp.chance)}</dd></div>
+              <div className="stat"><dt>Check out now</dt><dd>{pct(dartOutcome(L, opp.shown.best, score).checkout)}</dd></div>
+              <div className="stat"><dt>Bust</dt><dd>{pct(dartOutcome(L, opp.shown.best, score).bust)}</dd></div>
+            </dl>
+            <p className="range">
+              {opp.vsOpp
+                ? (s <= RACE_BELOW
+                  ? `Playing the opponent: you started this visit on ${s}, so their score changes what's worth trying.`
+                  : `Playing the opponent: you're behind (${pct(opp.startWin)} at the start of this visit), so it's worth taking risks to catch up.`)
+                : `Playing the board: with more than ${RACE_BELOW} left and not behind, scoring heavily is what matters, so the board shows visits.`}
+            </p>
+            {opp.vsOpp && pts.name[result.best] !== pts.name[opp.shown.best] && (
+              <p className="range">
+                Ignoring them, you'd aim at {prettyName(pts.names[pts.name[result.best]])}: that costs you{" "}
+                {points(opp.win[opp.shown.best] - opp.win[result.best])} of your chance.
+              </p>
+            )}
+          </div>
+        )}
+        {opp && focus != null && focus !== opp.shown.best && (
+          <div className="card mine">
+            <p className="label" style={{ margin: 0 }}>{pinned != null ? "Your aim" : "Pointing at"}</p>
+            <h2>{prettyName(pts.names[pts.name[focus]])}</h2>
+            <dl className="stats">
+              <div className="stat"><dt>Your chance</dt><dd>{pct(opp.win[focus])}</dd></div>
+              <div className="stat"><dt>Costs you</dt><dd>{opp.vsOpp ? points(opp.win[opp.shown.best] - opp.win[focus]) : `+${visits(opp.shown.q[focus] - opp.shown.q[opp.shown.best])}`}</dd></div>
+              <div className="stat"><dt>Check out now</dt><dd>{pct(dartOutcome(L, focus, score).checkout)}</dd></div>
+            </dl>
+            {pinned != null && <button type="button" className="linkish" onClick={() => setPinned(null)}>Clear</button>}
+          </div>
+        )}
+        {opp && (
+          <div>
+            <p className="label">Next best targets</p>
+            <ul className="alts">
+              {opp.shown.alts.map((a) => (
+                <li key={a.name}><span>{a.name}</span><span>{opp.vsOpp ? `−${points(a.loss)}` : `+${visits(a.loss)} visits`}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!legal && <p className="hint">Set a situation that can happen to see the advice.</p>}
+      </section>}
+
+      {!learning && !twoP && <section className="readout" aria-live="polite">
         {result && bestOut && (
           <div className="card">
             <p className="label" style={{ margin: 0 }}>Best aim</p>
@@ -1068,6 +1230,13 @@ export function App() {
           between neighbouring standards), updates it from every dart you enter, and aims where the expected visits
           averaged over that belief are lowest. On simulated players it matched an exact research grid, and it
           allows for the odd mistyped dart.
+        </p>
+        <p>
+          Against an opponent treats the leg as a race: each player's chance of needing each number of visits comes
+          from their own solved strategy, and you win if you need no more than they do. With {RACE_BELOW} or less left
+          at the start of your visit, or when the race says you're behind, the whole visit is planned to maximise that
+          chance; otherwise the advice is the usual fewest visits. Against the exact two-player game this recovered
+          over 90% of what ignoring the opponent costs. See <a href={OPP_POST}>Does Alice need to watch Bob?</a>
         </p>
         <p>
           The method is explained in <a href={BLOG_POST}>Count visits, not darts</a>.
