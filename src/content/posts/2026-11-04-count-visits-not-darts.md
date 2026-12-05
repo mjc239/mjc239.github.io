@@ -35,7 +35,7 @@ To model visits correctly, we need to include more information in the state of t
 | | Previous post | This post |
 | -------- | ------- | --- |
 | States | the score left, $u$ | the score left $u$, which dart of the visit is in Alice's hand $d\in\lbrace 1,2,3\rbrace$, and the score the visit started on, $s$ |
-| Actions | a point on the board to aim at | the same |
+| Actions | a point on the board to aim at | the same, plus a dart thrown well clear of the board, which scores nothing for certain |
 | Transitions | a bust returns to $u$ | a bust returns to $s$ and ends the visit; so does the third dart |
 | Cost | $1$ per dart | $1$ per **visit** (or per dart, for comparison) |
 
@@ -124,15 +124,15 @@ For each player, we compare three policies:
 | elite | 6.5mm | 5.32 | 0.030 | 0.053 | 1.1 | 16.2 |
 | county | 10mm | 6.90 | 0.043 | 0.063 | 0.4 | 11.4 |
 | league | 16mm | 10.18 | 0.129 | 0.149 | 0.7 | 6.7 |
-| pub | 28mm | 16.99 | 0.540 | 0.772 | 1.9 | 3.2 |
-| previous post | 40mm | 24.46 | 1.227 | 1.948 | 3.1 | 1.8 |
+| pub | 28mm | 16.99 | 0.541 | 0.772 | 1.9 | 3.2 |
+| previous post | 40mm | 24.43 | 1.258 | 1.971 | 3.1 | 1.8 |
 
 The win probabilities model a leg as a race between players who ignore their opponent's score. An earlier experiment found that accounting for the opponent's score is worth at most about $1.4$ points, and only below $120$.
 
 There are several interesting observations:
 
 - For strong players, the previous strategy is close to optimal. The county player loses $0.06$ visits per leg by following the previous post's policy, a difference which would take many legs to become apparent.
-- For weaker players, the difference is more substantial. The pub player loses three quarters of a visit per leg, worth more than half the advantage of throwing first. The $40$mm player from the previous post loses $1.9$ visits per leg, which is worth more than throwing first.
+- For weaker players, the difference is more substantial. The pub player loses three quarters of a visit per leg, worth more than half the advantage of throwing first. The $40$mm player from the previous post loses $2.0$ visits per leg, which is worth more than throwing first.
 - The reduction in win probability is U-shaped. Elite players lose very few visits, but their legs last only five visits, making each visit more valuable. Both the strongest and weakest players therefore lose more than those in the middle.
 - The optimal policy uses more darts. The pub player requires $47.4$ darts per leg under the optimal policy, compared with $46.5$ when minimising darts, but finishes half a visit sooner. It is worth "wasting" darts over the top of the board to preserve the remaining throws in a visit.
 - The previous model estimated the number of darts accurately, despite recommending a suboptimal strategy. For the county player, it predicts $19.64$ darts; evaluated under the real rules, its policy requires $19.69$. The estimate was close, but the darts were not being used in the best places.
