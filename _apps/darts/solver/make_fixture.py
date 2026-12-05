@@ -21,12 +21,14 @@ DATA = os.path.join(HERE, "..", "..", "..", "apps", "darts", "data")
 OUT = os.path.join(HERE, "..", "test_fixture.json")
 
 STATES = [(501, 1, 501), (170, 1, 170), (61, 1, 61), (50, 1, 50), (40, 1, 40),
-          (2, 1, 2), (2, 2, 2), (2, 3, 2), (2, 3, 4), (32, 2, 52), (16, 3, 76), (121, 2, 141)]
+          (2, 1, 2), (2, 2, 2), (2, 3, 2), (2, 3, 4), (32, 2, 52), (16, 3, 76), (121, 2, 141),
+          (2, 2, 3), (8, 3, 128)]  # the last two: where a novice misses on purpose
 STARTS = [170, 141, 100, 81, 61, 50, 41, 40, 32, 25, 17, 4, 3, 2, 169, 159]
-# (shape, level index) pairs to check: a weak and a strong round level, and one of each other shape
-PICKS = [("round", 1), ("round", 9), ("heavy", 3), ("tall", 3), ("wide", 5)]
+# (shape, level index) pairs to check: a weak and a strong round level, one of each other
+# shape, and the two widest (novice) levels
+PICKS = [("round", 5), ("round", 13), ("heavy", 6), ("tall", 6), ("wide", 8), ("round", 0), ("heavy", 0)]
 # (shape, lower level, upper level, weight on the upper) for the continuous slider's blends
-BLENDS = [("round", 5, 6, 0.37), ("wide", 2, 3, 0.6), ("heavy", 0, 1, 0.5)]
+BLENDS = [("round", 9, 10, 0.37), ("wide", 5, 6, 0.6), ("heavy", 3, 4, 0.5), ("round", 1, 2, 0.4)]
 
 
 def read_level(man, path):
@@ -211,8 +213,8 @@ def learning_fixture(man, models):
     sigma0 = float(np.exp((1 - f) * np.log(rl[k]["sigma"]) + f * np.log(rl[k + 1]["sigma"])))
 
     # a log: darts from a heavy-tailed player, aimed where a league player would, in two sessions
-    truth = Level(man, tables[("heavy", 2)])
-    guide = Level(man, tables[("round", 5)])
+    truth = Level(man, tables[("heavy", 5)])
+    guide = Level(man, tables[("round", 9)])
     rng = np.random.default_rng(11)
     log, u, d, s, t = [], 501, 1, 501, 0
     for n in range(16):

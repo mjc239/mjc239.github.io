@@ -233,6 +233,7 @@ function prettyName(raw) {
   if (raw === "BULL") return "Bullseye";
   if (raw === "25") return "Outer bull";
   if (raw === "off the board") return "Off the board";
+  if (raw === "MISS") return "Miss the board on purpose";
   if (/^\d+$/.test(raw)) return `Single ${raw}`;
   if (raw.startsWith("outside ")) return `Just outside ${raw.slice(8)}`;
   return raw;
@@ -241,6 +242,7 @@ function prettyName(raw) {
 function shortName(raw) {
   const name = raw.startsWith("outside ") ? raw.slice(8) : raw;
   if (name === "BULL") return "Bull";
+  if (name === "MISS") return "Miss";
   return name;
 }
 
@@ -261,10 +263,10 @@ function bracket(levels, average) {
 
 function bandName(avg) {
   for (const [lo, name] of [[95, "World class"], [85, "Tour pro"], [70, "County"],
-    [60, "Super league"], [45, "League"], [35, "Club"]]) {
+    [60, "Super league"], [45, "League"], [35, "Club"], [20, "Pub"]]) {
     if (avg >= lo) return name;
   }
-  return "Pub";
+  return "Beginner";
 }
 
 function cssVar(name) {
@@ -390,6 +392,23 @@ function BoardNumbers() {
           <text key={n} x={x} y={y} fill="var(--ink-2)" stroke="var(--halo)" strokeWidth="3" paintOrder="stroke">{n}</text>
         );
       })}
+    </g>
+  );
+}
+
+// The throw-away action: a dart thrown well clear of the board, a certain miss.
+const MISS_TILE = 30;
+const missWhy = (u, s) => `Throw this dart well wide of the board. Many darts aimed at the board bust from ${u}, `
+  + `and a bust sends you back to ${s}, where this visit started. A certain miss keeps you on ${u}, `
+  + "and from the next visit on a bust only costs that visit.";
+function MissTile({ x, y, fill }) {
+  const h = MISS_TILE / 2;
+  return (
+    <g transform={`translate(${x} ${-y})`}>
+      <rect x={-h} y={-h} width={MISS_TILE} height={MISS_TILE} rx="4"
+        fill={fill || "var(--panel)"} stroke="var(--line)" strokeWidth="0.7" />
+      <text y={h + 8} textAnchor="middle" dominantBaseline="central" fontFamily="var(--display)"
+        fontWeight="600" fontSize="9" fill="var(--ink-2)" pointerEvents="none">MISS</text>
     </g>
   );
 }
@@ -588,7 +607,9 @@ export function App() {
     if (!pts) return null;
     const st = pts.stride_mm;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const onGrid = (i) => i !== pts.miss; // the throw-away action is drawn as its own tile
     for (let i = 0; i < pts.x.length; i++) {
+      if (!onGrid(i)) continue;
       minX = Math.min(minX, pts.x[i]); maxX = Math.max(maxX, pts.x[i]);
       minY = Math.min(minY, pts.y[i]); maxY = Math.max(maxY, pts.y[i]);
     }
@@ -598,11 +619,12 @@ export function App() {
     const ix = new Int32Array(pts.x.length);
     const iy = new Int32Array(pts.x.length);
     for (let i = 0; i < pts.x.length; i++) {
+      if (!onGrid(i)) { ix[i] = iy[i] = -1; continue; }
       ix[i] = Math.round((pts.x[i] - minX) / st);
       iy[i] = Math.round((maxY - pts.y[i]) / st);
       cell[iy[i] * W + ix[i]] = i;
     }
-    return { st, minX, maxY, W, H, cell, ix, iy };
+    return { st, minX, maxY, W, H, cell, ix, iy, miss: pts.miss ?? -1 };
   }, [pts]);
 
   const legal = man ? isLegalState(man, score, dart, dart === 1 ? score : start) : false;
@@ -709,6 +731,7 @@ export function App() {
     const img = ctx.createImageData(W, H);
     const qb = cur.q[cur.best];
     for (let i = 0; i < cur.q.length; i++) {
+      if (ix[i] < 0) continue;
       const [r, g, b] = rampColour(ramp, keyPosition((cur.q[i] - qb) * (winKey ? WIN_TO_KEY : 1)));
       const o = (iy[i] * W + ix[i]) * 4;
       img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
@@ -716,6 +739,11 @@ export function App() {
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
     // scheme: recolour when the theme changes
+  }, [cur, grid, scheme, winKey]);
+  const missFill = useMemo(() => {
+    if (!cur || !grid || grid.miss < 0) return null;
+    const v = (cur.q[grid.miss] - cur.q[cur.best]) * (winKey ? WIN_TO_KEY : 1);
+    return `rgb(${rampColour(readRamp(), keyPosition(v)).join(",")})`;
   }, [cur, grid, scheme, winKey]);
 
   const keyGradient = useMemo(() => {
@@ -732,6 +760,8 @@ export function App() {
     pt.x = evt.clientX;
     pt.y = evt.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    if (grid.miss >= 0 && Math.abs(p.x - pts.x[grid.miss]) <= MISS_TILE / 2
+        && Math.abs(p.y + pts.y[grid.miss]) <= MISS_TILE / 2) return grid.miss;
     const gx = Math.round((p.x - grid.minX) / grid.st);
     const gy = Math.round((p.y - -grid.maxY) / grid.st);
     if (gx < 0 || gy < 0 || gx >= grid.W || gy >= grid.H) return null;
@@ -1051,6 +1081,7 @@ export function App() {
             <defs><clipPath id="daa-clip"><circle r="186" /></clipPath></defs>
             <BoardLines />
             <BoardNumbers />
+            {grid && grid.miss >= 0 && <MissTile x={pts.x[grid.miss]} y={pts.y[grid.miss]} fill={missFill} />}
             {cur && <Marker x={pts.x[cur.best]} y={pts.y[cur.best]} kind="best" />}
             {cur && focus != null && focus !== cur.best && <Marker x={pts.x[focus]} y={pts.y[focus]} kind="mine" />}
           </svg>
@@ -1132,6 +1163,7 @@ export function App() {
               <div className="stat"><dt>Check out now</dt><dd>{pct(bestOut.checkout)}</dd></div>
               <div className="stat"><dt>Bust</dt><dd>{pct(bestOut.bust)}</dd></div>
             </dl>
+            {result.best === pts.miss && <p className="hint" style={{ margin: 0 }}>{missWhy(score, s)}</p>}
           </div>
         )}
         {result && focus != null && focus !== result.best && focusOut && (
@@ -1168,6 +1200,7 @@ export function App() {
               <div className="stat"><dt>Check out now</dt><dd>{pct(learnOut.checkout)}</dd></div>
               <div className="stat"><dt>Bust</dt><dd>{pct(learnOut.bust)}</dd></div>
             </dl>
+            {learnResult.best === pts.miss && <p className="hint" style={{ margin: 0 }}>{missWhy(game.u, game.d === 1 ? game.u : game.s)}</p>}
           </div>
         )}
         <div className="card">
@@ -1221,9 +1254,12 @@ export function App() {
       <footer className="foot">
         <p>
           Solved exactly as a Markov decision process over every score, dart and visit start, minimising the
-          number of visits to finish, at 35 standards across four throw shapes, each unbiased (no pull to one
+          number of visits to finish, at 48 standards across four throw shapes, each unbiased (no pull to one
           side). An average between two solved standards blends the two nearest, which agrees with an exact
-          solve to within about a thousandth of a visit per aim on average.
+          solve to within about a thousandth of a visit per aim on average. The weakest standards are set by
+          measured beginners, who throw with a spread of about 6 cm. Besides every spot on the board, any dart can
+          be thrown well wide for a certain miss (the MISS tile). A weak player left on a small double sometimes
+          should do this: a bust would send them back to where the visit started.
         </p>
         <p>
           Learn as you play keeps a belief over the solved standards (round and heavy-tailed throws, with blends

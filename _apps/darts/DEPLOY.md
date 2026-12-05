@@ -42,10 +42,31 @@ Four throw shapes, all matched to the same throwing standards:
 
 | Shape | Model | Levels |
 | --- | --- | --- |
-| Round (default) | round Gaussian, as in the blog posts | 14, averages 28-109 |
-| Heavy-tailed | round Student-t, nu = 2.25 (DartsStrats notebook 21), scaled to the same scoring average | 7 |
-| Tall | Gaussian, 1.5x the spread up-and-down as side-to-side, same area | 7 |
-| Wide | the same, turned 90 degrees | 7 |
+| Round (default) | round Gaussian, as in the blog posts | 18, averages 10-109 (sigma 80 down to 5.5 mm) |
+| Heavy-tailed | round Student-t, nu = 2.25 (DartsStrats notebook 21), scaled to the same scoring average | 10 |
+| Tall | Gaussian, 1.5x the spread up-and-down as side-to-side, same area | 10 |
+| Wide | the same, turned 90 degrees | 10 |
+
+**Novices.** The weakest levels (sigma 40-80 mm, averages about 23 down to 10)
+are for beginners. Measured novices throw at about 60-65 mm: the beginner in
+Tibshirani, Price and Taylor's *A Statistician Plays Darts* (100 darts at the
+bull) has sigma 64.6 mm, and the eight novices in Nasu et al. (PLoS One 2014,
+60 darts each from 2.44 m) had a vertical spread of 63 +/- 14 mm. 80 mm is
+Kohler's weakest class (JORS 1982), which Baird's MDP paper also used. At these
+spreads a dart aimed at the edge of the board often leaves the 451 mm board
+image, so every level is computed with the linear (padded) convolution: such a
+dart is a miss, rather than wrapping round onto the far side of the board.
+
+**Miss on purpose.** Besides the aiming grid, every level has one more action,
+the last point in `points.json` (its index is `miss` there and in
+`levels.json`): a dart thrown well clear of the board, which scores zero for
+certain. The board draws it as the MISS tile at the bottom right. A strong
+player never uses it. A weak one, left on a small double with a big visit
+start, does: a bust goes back to the visit start, and a certain miss keeps the
+score for the next visit (Baird's example: on 8 with the visit started on 128).
+For the round throw it saves 0.05 visits from 501 at sigma 50 mm, 0.23 at
+65 mm and 0.55 at 80 mm, and up to 1.8 visits in a single state (on 2, the
+visit started on 3, at 80 mm); at 33 mm and below it almost never matters.
 
 The exporter checks the tall and wide files point the right way (a tall group
 is better at the side doubles than at D20).
@@ -97,7 +118,7 @@ on the quantised tables, must reproduce the solver's own values (to within
   - `index.html` — static shell. `app.js` — esbuild bundle (committed build output).
   - `data/levels.json` — the throw shapes, their levels (sigma, three-dart average, band) and the file layout.
   - `data/points.json` — the aiming grid in mm and a name for each point.
-  - `data/<shape>-NN.bin` — one per shape and level, 1.4 MB each (47 MB in all), fetched only when chosen.
+  - `data/<shape>-NN.bin` — one per shape and level, 1.4 MB each (67 MB in all), fetched only when chosen.
 
 ## Regenerating the tables
 
@@ -106,7 +127,7 @@ with its Python requirements installed.
 
 ```bash
 cd _apps/darts
-npm run tables      # ~4 minutes: 35 levels, then the test fixture
+npm run tables      # ~9 minutes: 48 levels, then the test fixture
 npm test
 ```
 
