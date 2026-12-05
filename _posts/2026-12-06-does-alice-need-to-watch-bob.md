@@ -55,7 +55,7 @@ The race isn't exact everywhere, though:
 |:--:|
 | The exact game minus the race, for every pair of scores. Red: the exact game gives Alice more than the race does; blue, less. |
 
-The errors are mostly small (an average of about $0.1$ percentage points for players between $6$ and $19$mm), but they reach $4$ points at the worst state, and they come in bands at particular scores. The race knows how many visits each score needs on average, but nothing about how a particular score, against a particular opponent's score, should change the way Alice plays. The tall $10$mm player has the largest errors of the twelve. The $28$mm player has almost none: with so many visits to come, the details average out.
+The errors are mostly small (an average of about $0.1$ percentage points for players between $6$ and $19$mm), but they reach $4$ points at the worst state, and they come in bands at particular scores. The race is built from how many visits each score needs, and contains nothing about how Alice should play differently on a particular score against a particular opponent's score. The tall $10$mm player has the largest errors of the twelve. The $28$mm player has almost none: with so many visits to come, the details average out.
 
 ## Judging the advice
 
@@ -67,7 +67,7 @@ Here, a decision is a plan for a whole visit, made with the full rules of the ga
 - **Race plus lookahead**: plan the visit exactly, valuing each possible end by the race's win probability.
 - **Exact**: plan the visit valuing each end by the exact game's win probability.
 
-Each plan is then priced under the exact game. The shortfall from the exact plan is the cost of that decision, in win probability. To turn that into a number per leg, I weighted each state's cost by how often a leg starting from $501$ v $501$ reaches it, which gives the win probability lost per leg. I computed this at a sample of states (Alice's score every third point up to $181$ and every tenth above, and Bob's every tenth), with Alice allowed to aim anywhere on the board.
+Each plan is then evaluated under the exact game. The shortfall from the exact plan is the cost of that decision, in win probability. To turn that into a number per leg, I weighted each state's cost by how often a leg starting from $501$ v $501$ reaches it, which gives the win probability lost per leg. I computed this at a sample of states (Alice's score every third point up to $181$ and every tenth above, and Bob's every tenth), with Alice allowed to aim anywhere on the board.
 
 | ![Loss per leg](/assets/images/2026-12-two-player/loss-per-leg.png) |
 |:--:|
@@ -79,13 +79,13 @@ Each plan is then priced under the exact game. The shortfall from the exact plan
 
 ## Why the race goes wrong early
 
-With $300$ or more left, the one-player strategy is almost exactly the right thing to do: score as heavily as possible. Race plus lookahead instead compares the possible ends of the visit using the race's win probabilities, and the race prices those ends unevenly:
+With $300$ or more left, the one-player strategy is almost exactly the right thing to do: score as heavily as possible. Race plus lookahead instead compares the possible ends of the visit using the race's win probabilities, and the race's errors in those probabilities are uneven:
 
 | ![Uneven errors](/assets/images/2026-12-two-player/uneven.png) |
 |:--:|
 | The race's error in Alice's win probability, for each score she could leave, with Bob on $401$ and about to throw. |
 
-For the $6$mm player, the race underrates leaving some scores by up to $1$ percentage point and overrates others by up to $0.5$. The differences between neighbouring scores are as large as the differences that should decide the plan, so the lookahead is steered towards the wrong ones. The tall $10$mm player's errors are almost as large. For a $13$mm player, the errors are a third of the size, and the race costs nothing above $181$.
+For the $6$mm player, the race underrates leaving some scores by up to $1$ percentage point and overrates others by up to $0.5$. The differences between neighbouring scores are as large as the differences that should decide the plan, so planning against the race leads Alice towards the wrong ones. The tall $10$mm player's errors are almost as large. For a $13$mm player, the errors are a third of the size, and using the race above $181$ costs nothing.
 
 The simple fix is to switch: use race plus lookahead with $181$ or less left, and the one-player strategy above. This brings the average loss down to $0.019$ points per leg (the purple bars above), and the worst down from $0.11$ to $0.065$.
 
@@ -109,26 +109,26 @@ So far, Alice and Bob have been equally good. The app's real use is two differen
 |:--:|
 | The win probability Alice loses per leg, for each player in each of the six pairs, with sizes in mm. Shaded: Alice is the weaker player. |
 
-The race is still close, if a little less so: the underdog's chance of winning from $501$ v $501$ is underrated by up to $0.26$ percentage points. But the switching rule fails badly. Against the tall $10$mm player, the wide $14$mm underdog loses $0.56$ points per leg with it, almost as much as ignoring Bob ($0.60$), while race plus lookahead everywhere loses just $0.005$.
+The race is still close, if a little less so: the underdog's chance of winning from $501$ v $501$ is underrated by up to $0.26$ percentage points. But for the underdog, switching at $181$ is a bad rule. Against the tall $10$mm player, the wide $14$mm underdog loses $0.56$ points per leg with it, almost as much as ignoring Bob ($0.60$), while race plus lookahead everywhere loses just $0.005$.
 
 The reason is intuitive. An underdog can't afford to wait until the finish to start reacting to the opponent: by then, the leg is usually lost. Being behind changes the right way to score, and that matters more than the race's uneven errors. With equal players, neither is behind for long, which is why the first twelve throws didn't show it.
 
 ## One rule for both
 
-So the switch should depend on who's behind, as well as the score. The race already provides a natural measure: Alice's race win probability. I tried rules of the form "use race plus lookahead with $181$ or less left, or when Alice is behind", with "behind" measured either by the race or by the gap in scores. The best on the first sixteen cases I checked used a threshold of $30\%$. Since that threshold was chosen by looking at those cases, I fixed two candidates before checking the remaining four pairs: $30\%$, and the natural choice of $50\%$, "Alice is behind". The remaining eight cases couldn't tell them apart: the two rules lost the same amount on every one. Across all the cases, they differ on just one, the tall $10$mm player between equals ($0.065$ against $0.082$ points per leg), and that is one of the cases $30\%$ was chosen on.
+So the switch should depend on who's behind, as well as the score. The race already provides a natural measure: Alice's race win probability. I tried rules of the form "use race plus lookahead with $181$ or less left, or when Alice is behind", with "behind" measured either by the race or by the gap in scores. The best rule on the first sixteen cases that I checked used a threshold of $30\%$. Since that threshold was chosen by looking at those cases, I fixed two candidates before checking the remaining four pairs: $30\%$, and the natural choice of $50\%$, "Alice is behind". On the remaining eight cases, the two rules lost exactly the same amount on every one. Across all the cases, they differ on just one, the tall $10$mm player between equals ($0.065$ against $0.082$ points per leg), and that is one of the cases $30\%$ was chosen on.
 
 | Rule | equal: average | equal: worst | different: average | different: worst |
 | --- | --- | --- | --- | --- |
 | ignore Bob | 0.263 | 0.711 | 0.148 | 0.596 |
 | race plus lookahead, always | 0.026 | 0.109 | 0.009 | 0.028 |
 | race plus lookahead with $181$ or less | 0.019 | 0.065 | 0.056 | 0.555 |
-| **... or when the race says Alice is behind** | **0.021** | **0.082** | **0.009** | **0.024** |
+| **... or when the race gives Alice less than an even chance** | **0.021** | **0.082** | **0.009** | **0.024** |
 
 <p style="text-align:center"><em>Win probability lost per leg, in percentage points, over the twelve equal-player cases and the twelve players in the six pairs.</em></p>
 
-So I chose the natural threshold: **plan the visit with the race whenever Alice has $181$ or less left or the race says she's behind, and play the board otherwise.** This recovers $92\%$ of what ignoring Bob costs between equal players, and $94\%$ between different players. Compared with switching on the score alone, it costs equal players a little ($0.021$ points per leg against $0.019$), and saves underdogs a lot.
+So I chose the natural threshold: **plan the visit with the race whenever Alice has $181$ or less left or the race gives her less than an even chance, and play the board otherwise.** This recovers $92\%$ of what ignoring Bob costs between equal players, and $94\%$ between different players. Compared with switching on the score alone, it costs equal players a little ($0.021$ points per leg against $0.019$), and saves underdogs a lot.
 
-What's left, about $0.02$ points per leg on average and $0.08$ at worst (for the tall $10$mm player), is mostly the race's uneven errors. Looking two visits ahead would dilute them, but at many times the computational cost, for less than a leg in a thousand. I don't think it's worth it.
+The rule still loses about $0.02$ points per leg on average, and $0.08$ at worst (for the tall $10$mm player). Most of that comes from the race's uneven errors. Looking two visits ahead would dilute them, but at many times the computational cost, for less than a leg in a thousand. I don't think it's worth it.
 
 ## What's next
 
