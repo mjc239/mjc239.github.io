@@ -110,14 +110,14 @@ The new tab in the Aim Advisor puts all of this together. You tell it your avera
 
 Underneath, it uses rule B over the app's own solved levels, round and heavy-tailed, with tall and wide left out. Before building it, I reran the experiment on exactly the tables the app ships, which are coarser than the research grid (the round levels are $10$ to $22\%$ apart in $\sigma$, and the heavy-tailed ones further) and stored as $16$-bit probabilities. This led to two changes:
 
-- **Blends between levels.** A belief over a few discrete levels doesn't settle between two of them; it picks one. A $30$mm pub player, between the app's $27$mm and $33$mm levels, kept losing $0.04$ visits per leg. The app's slider already blends neighbouring levels, so the belief includes three blends between every pair. This brings that player down to $0.019$, the same as the research grid, without downloading anything extra.
-- **An allowance for typos.** Real players mistype scores. Each dart's likelihood is mixed with a $1\%$ chance that the observation is meaningless. With every dart entered correctly, this changes nothing measurable. With $2\%$ of darts mistyped, it keeps the loss at $0.014$ visits per leg, compared with $0.057$ without it. The research grid, with no allowance at all, loses $0.30$: one wrong score convinces it Alice is someone else.
+- **Blends between levels.** A belief over a few discrete levels doesn't settle between two of them; it picks one. A $30$mm pub player, between the app's $27$mm and $33$mm levels, kept losing $0.04$ visits per leg. The app's slider already blends neighbouring levels, so the belief includes three blends between every pair. This brings that player down to $0.021$, close to the research grid's $0.019$, without downloading anything extra.
+- **An allowance for typos.** Real players mistype scores. Each dart's likelihood is mixed with a $1\%$ chance that the observation is meaningless. With every dart entered correctly, this changes nothing measurable. With $2\%$ of darts mistyped, it keeps the loss at $0.014$ visits per leg, compared with $0.48$ without it. Without the allowance, one wrong score can be impossible for every level except the app's widest, an $80$mm beginner, and the belief then stays convinced that Alice is a beginner for the rest of the session. The research grid, with no allowance at all, loses $0.061$.
 
 | Player | never learn (the app before) | Learn as you play |
 | --- | --- | --- |
 | county ($9$mm), says county | 0.002 | 0.001 |
-| league ($15$mm), says league | 0.008 | 0.011 |
-| pub ($30$mm), says pub | 0.048 | 0.019 |
+| league ($15$mm), says league | 0.008 | 0.010 |
+| pub ($30$mm), says pub | 0.049 | 0.021 |
 | club ($20$mm), says county | 0.418 | 0.031 |
 | county ($9$mm), says league | 0.161 | 0.002 |
 | heavy-tailed league, says league | 0.085 | 0.014 |

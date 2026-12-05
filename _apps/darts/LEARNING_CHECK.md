@@ -34,31 +34,32 @@ Extra visits per leg over the oracle, averaged over the 10 legs of a session:
 
 | player | fixed | B | B, no allowance | B, round only | B, all shapes | **B, with blends** | research grid |
 |---|---|---|---|---|---|---|---|
-| league (15 mm), says league | 0.008 | 0.010 | 0.011 | 0.010 | 0.018 | **0.011** | 0.011 |
+| league (15 mm), says league | 0.008 | 0.010 | 0.011 | 0.010 | 0.018 | **0.010** | 0.011 |
 | county (9 mm), says county | 0.002 | 0.001 | 0.001 | 0.002 | 0.010 | **0.001** | 0.001 |
-| pub (30 mm), says pub | 0.048 | 0.037 | 0.039 | 0.034 | 0.041 | **0.019** | 0.019 |
+| pub (30 mm), says pub | 0.049 | 0.043 | 0.044 | 0.037 | 0.043 | **0.021** | 0.019 |
 | club (20 mm), says county | 0.418 | 0.031 | 0.032 | 0.018 | 0.035 | **0.031** | 0.031 |
 | county (9 mm), says league | 0.161 | 0.002 | 0.002 | 0.005 | 0.011 | **0.002** | 0.002 |
-| heavy-tailed league (nu 2.3), says league | 0.085 | 0.016 | 0.018 | 0.331 | 0.019 | **0.014** | 0.015 |
+| heavy-tailed league (nu 2.3), says league | 0.085 | 0.016 | 0.018 | 0.330 | 0.019 | **0.014** | 0.015 |
 | heavy-tailed county (nu 4), says county | 0.005 | 0.003 | 0.003 | 0.009 | 0.012 | **0.003** | 0.003 |
-| tall league (1.5 : 1), says league | 0.076 | 0.063 | 0.067 | 0.058 | 0.018 | **0.064** | 0.066 |
-| league, says league, 2% of darts mistyped | 0.008 | 0.014 | 0.057 | 0.011 | 0.022 | **0.014** | 0.298 |
+| tall league (1.5 : 1), says league | 0.076 | 0.063 | 0.067 | 0.059 | 0.018 | **0.064** | 0.066 |
+| league, says league, 2% of darts mistyped | 0.008 | 0.014 | 0.479 | 0.011 | 0.022 | **0.014** | 0.061 |
 | world class (6 mm), says world class | 0.002 | 0.000 | 0.000 | 0.000 | 0.007 | **0.000** | 0.001 |
 
 **B works on the app's levels.** For every player it matches the research grid
-to within 0.002 visits a leg, except one: the pub player, whose 30 mm falls
+to within 0.003 visits a leg, or beats it, except one: the pub player, whose 30 mm falls
 between the app's 27 and 33 mm levels. A belief over a few discrete levels does
 not settle between two of them; it locks onto one (median weight 0.99). The pub
-player kept losing 0.036 visits a leg in the second half of sessions, against
+player kept losing 0.041 visits a leg in the second half of sessions, against
 the grid's 0.008.
 
 **Blends fix that, for free.** The slider already mixes neighbouring levels,
 and a mix agrees with an exact solve to about 0.0005 visits per aim
 (`check_interpolation.py`). Three such virtual levels between each pair of
-neighbours bring the pub player to the research grid exactly: 0.019 visits a
-leg, and 0.009 in the second half. Nothing changes elsewhere: every other
-difference is within 2 standard errors, except a gain of 0.002 on the
-heavy-tailed league player. They need no extra download, only more arithmetic.
+neighbours bring the pub player to within 0.002 of the research grid: 0.021
+visits a leg, and 0.008 in the second half, the same as the grid. Nothing
+changes elsewhere: every other difference is within 2 standard errors, except
+gains of 0.002 on the heavy-tailed league player and 0.0001 on the county
+player who says league. They need no extra download, only more arithmetic.
 
 **Learning pays wherever the stated standard or the shape is wrong, and costs
 little where it is right.** Against the app today (fixed), B with blends (what
@@ -79,16 +80,19 @@ every player.
 correctly, the allowance changes nothing measurable (at most 0.004 visits a
 leg). With 2% of darts mistyped:
 - B with the allowance loses 0.014 visits a leg;
-- B without it loses 0.057;
-- the research grid, with no allowance and no quantisation, loses 0.30. One
-  wrong score convinces it the player is someone else.
+- B without it loses 0.48. A wrong score can be impossible under every level
+  but the widest, the 80 mm beginner, and the belief then locks onto that level
+  for the rest of the session: in the worst session the league player lost
+  4.5 visits a leg, aiming as if they were a beginner;
+- the research grid, with no allowance and no quantisation, loses 0.061.
 
 **The heavy-tailed levels are essential.** Without them, a heavy-tailed league
 player loses 0.33 visits a leg instead of 0.016. They cost at most 0.013
 anywhere else.
 
 **Tall and wide are better left out.** Including them saves 0.045 visits a leg
-on a tall player, and costs 0.003 to 0.009 on every other player. They would pay
+on a tall player, and costs 0.003 to 0.009 on every other player but the pub
+player, where it makes no difference. They would pay
 only if roughly one player in five had a tall or wide group.
 
 **What the belief learns.** After 10 legs, each player's sigma is within 5%
@@ -109,13 +113,13 @@ visits a leg for every player.
 ## What the app does
 
 - **Belief:** the round and heavy-tailed levels, plus three blends between
-  each pair of neighbours: 78 components in all.
+  each pair of neighbours: 106 components in all.
 - **Prior:** lognormal (spread 1.4) around the stated average's sigma, as
   cell probabilities, half on each shape.
 - **Update:** after each dart, from the aim and the score entered, using
   `(1 − 0.01)·P + 0.01/57`.
 - **Decision:** rule B.
 
-In Python, over the whole board, B with blends takes 64 ms a dart. The app
+In Python, over the whole board, B with blends takes 67 ms a dart. The app
 evaluates only the components that carry the belief's weight, and builds each
 blend's values from its two levels' cross terms instead of mixing tables.
