@@ -29,6 +29,8 @@ How much do these assumptions affect the strategy? For a good player, the previo
 
 ## Three darts, one visit
 
+Graham Baird solved $501$ this way, with the full rules, in [Optimising darts strategy using Markov decision processes and reinforcement learning](https://www.tandfonline.com/doi/abs/10.1080/01605682.2019.1610341). This section rebuilds his model; what this post adds is a measurement of what each simplification in the previous post actually costs.
+
 To model visits correctly, we need to include more information in the state of the Markov decision process. Each state now contains three numbers:
 
 | | Previous post | This post |
