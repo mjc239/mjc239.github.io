@@ -132,7 +132,7 @@ def _solve_grid(args):
     from darts.adaptive import solve_model
     from darts.transitions import matched_scale
     sigma, nu = args
-    return solve_model(sigma if nu is None else matched_scale(sigma, nu), nu=nu)
+    return solve_model(sigma if nu is None else matched_scale(sigma, nu), nu=nu, throw_away=True)
 
 
 def _solve_truth(name):
@@ -140,10 +140,11 @@ def _solve_truth(name):
     from darts.transitions import matched_scale
     spec = TRUTHS[name]
     if "Sigma" in spec:
-        solved = solve_model(Sigma_mm=np.array(spec["Sigma"]))
+        solved = solve_model(Sigma_mm=np.array(spec["Sigma"]), throw_away=True)
     else:
         nu = spec.get("nu")
-        solved = solve_model(spec["sigma"] if nu is None else matched_scale(spec["sigma"], nu), nu=nu)
+        solved = solve_model(spec["sigma"] if nu is None else matched_scale(spec["sigma"], nu), nu=nu,
+                             throw_away=True)
     return name, ModelSet([solved], labels=[name])
 
 
@@ -161,7 +162,8 @@ def build(jobs):
         solved = g.get()
         TRUTH_SETS.update(dict(t.get()))
     BELIEFS["grid"] = (ModelSet(solved), np.r_[grid, grid], np.array(["round"] * len(grid) + ["heavy"] * len(grid)))
-    # the app's points and the research grid's are the same 9,041, in the same order
+    # the app's aims and the research grid's are the same 9,041 points plus the
+    # deliberate miss, in the same order
     assert BELIEFS["app2"][0].n == next(iter(TRUTH_SETS.values())).n
 
 
