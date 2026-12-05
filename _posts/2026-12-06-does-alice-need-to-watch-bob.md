@@ -35,19 +35,19 @@ When Alice and Bob throw the same way, $W_B = W$ and there is one table to solve
 
 ## A race
 
-The cheap approximation treats the leg as a race. Each player plays their usual one-player strategy, ignoring the other, and the first to finish wins. If $N_A(u)$ is the number of visits Alice needs from $u$, and similarly for Bob, then Alice (throwing first) wins if she needs no more visits than Bob:
+The cheap approximation treats the leg as a race. Each player plays their usual one-player strategy, ignoring the other, and the first to finish wins. Let $N_A(u)$ be the number of visits Alice needs to finish from $u$, which is random, and $N_B(v)$ the same for Bob. Alice (throwing first) wins if she needs no more visits than Bob. Because neither player reacts to the other, $N_A(u)$ and $N_B(v)$ are independent, so
 
 $$
 W_{\text{race}}(u, v) = \sum_{n} P\big(N_A(u) = n\big)\, P\big(N_B(v) \geq n\big).
 $$
 
-The distribution of $N_A(u)$ comes from the one-player solve: the strategy defines a Markov chain on scores, one visit at a time, and the distribution of the number of steps to finish follows from iterating it. So the race needs nothing more than the one-player solves we already have, and a matrix product.
+The distribution of $N_A(u)$ comes from the one-player solve: the strategy defines a Markov chain on scores, one visit at a time, and the distribution of the number of steps to finish follows from iterating it. So the race needs nothing more than the one-player solves we already have, and a matrix product. From here on, "the race" also means this win probability, $W_{\text{race}}$.
 
 | ![The race](/assets/images/2026-12-two-player/the-race.png) |
 |:--:|
 | Left: how many visits each player needs to finish from $501$. Right: the probability that the player who throws first wins, for twelve pairs of equal players, from the exact game and from the race. |
 
-At the start of the leg, the race is remarkably accurate. For eleven of the twelve throws, it gives the advantage of throwing first to within $0.05$ percentage points of the exact game. The exception is the $6$mm professional, whose advantage is $66.9\%$ in the exact game and $66.6\%$ in the race. The advantage itself falls steadily with the size of the throw: a pub player throwing first wins $53\%$ of legs, because a single visit matters less when you need $17$ of them.
+At the start of the leg, the race is remarkably accurate. For eleven of the twelve throws, it gives the probability that the player throwing first wins to within $0.05$ percentage points of the exact game. The exception is the $6$mm professional, who wins $66.9\%$ of legs when throwing first in the exact game, and $66.6\%$ in the race. The advantage itself falls steadily with the size of the throw: a pub player throwing first wins $53\%$ of legs, because a single visit matters less when you need $17$ of them.
 
 However, the race is not exact everywhere:
 
@@ -64,7 +64,7 @@ Do these small errors in the win probability matter? Only if they lead to bad ad
 Here, a decision is a plan for a whole visit, made with the full rules of the game (busts, doubles, and the option to change aim after each dart), against some estimate of what each possible end of the visit is worth. Let's compare three ways of estimating that:
 
 - **Ignore Bob**: the one-player strategy, valuing the end of the visit by the expected number of visits still needed.
-- **Race plus lookahead**: plan the visit exactly, valuing each possible end by the race's win probability.
+- **Race plus lookahead**: plan the visit exactly, valuing each possible end by the race's win probability. Alice reacts to Bob during this visit, but assumes that from then on, both players ignore each other.
 - **Exact**: plan the visit valuing each end by the exact game's win probability.
 
 Each plan is then evaluated under the exact game. The shortfall from the exact plan is the cost of that decision, in win probability. To turn that into a number per leg, we weight each state's cost by how often a leg starting from $501$ v $501$ reaches it, which gives the win probability lost per leg. I computed this at a sample of states (Alice's score every third point up to $181$ and every tenth above, and Bob's every tenth), with Alice allowed to aim anywhere on the board.
