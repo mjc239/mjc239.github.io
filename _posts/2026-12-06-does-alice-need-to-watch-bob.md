@@ -17,9 +17,9 @@ tags:
 
 Every strategy in this series so far has had one goal: finish in as few visits as possible. Alice plays the board, and Bob might as well not be there. In the [post on counting visits]({% post_url 2026-11-04-count-visits-not-darts %}), I noted that this is one of two big simplifying assumptions, and promised to come back to it. Real players don't ignore their opponent. If Bob is sitting on $32$, Alice can't afford to spend a visit setting up her favourite double. Several visits behind, she should probably take more risk than the board-only strategy would.
 
-It is possible to solve the game properly. The state becomes both players' scores, and the goal becomes Alice's probability of winning the leg. But this is far more expensive. A one-player solve takes a few seconds; the full two-player game takes between $12$ minutes and an hour for each pair of players. And in the [last post]({% post_url 2026-12-04-compress-then-regress %}), I built a surrogate model so that the app never needs to solve anything while you play. A two-player version of that surrogate would need to learn from both players' throws, which means many more of these slow solves.
+It is possible to solve the game properly. The state becomes both players' scores, and the goal becomes Alice's probability of winning the leg. But this is far more expensive. A one-player solve takes a few seconds; the full two-player game takes between $12$ minutes and an hour for each pair of players. And in the [last post]({% post_url 2026-12-04-compress-then-regress %}), I built a surrogate model that gives the solution for any throw without solving anything. A two-player version of that surrogate would need to learn from both players' throws, which means many more of these slow solves.
 
-So before building one, it's worth asking whether we need it. In this post, I'll compare the exact two-player game with a much cheaper approximation, and find that the approximation, plus a little lookahead, captures almost all of the value of watching Bob. The exception turns out to be the underdog.
+So before building one, it's worth asking whether we need it. In this post, I'll compare the exact two-player game with a much cheaper approximation, and find that the approximation, plus a little lookahead, captures almost all of the value of watching Bob. The catch is the underdog, who needs it for the whole leg, not just at the finish.
 
 ## The exact game
 
@@ -67,13 +67,13 @@ Here, a decision is a plan for a whole visit, made with the full rules of the ga
 - **Race plus lookahead**: plan the visit exactly, valuing each possible end by the race's win probability.
 - **Exact**: plan the visit valuing each end by the exact game's win probability.
 
-Each plan is then priced under the exact game. The shortfall from the exact plan is the cost of that decision, in win probability. To turn that into a number per leg, I weighted each state's cost by how often a leg starting from $501$ v $501$ reaches it, which gives the win probability lost per leg. I computed this at a sample of states (every third score up to $181$ and every tenth above, for both players), with Alice allowed to aim anywhere on the board.
+Each plan is then priced under the exact game. The shortfall from the exact plan is the cost of that decision, in win probability. To turn that into a number per leg, I weighted each state's cost by how often a leg starting from $501$ v $501$ reaches it, which gives the win probability lost per leg. I computed this at a sample of states (Alice's score every third point up to $181$ and every tenth above, and Bob's every tenth), with Alice allowed to aim anywhere on the board.
 
 | ![Loss per leg](/assets/images/2026-12-two-player/loss-per-leg.png) |
 |:--:|
 | The win probability Alice loses per leg, compared with the exact game, against an opponent of her own standard. Note the log scale. |
 
-**Ignoring Bob costs between $0.04$ and $0.71$ percentage points per leg**, with an average of $0.26$. That is about one leg in $400$, and it is largest for the best players, whose legs are short and often decided by a single finish. This is in line with what I found in an earlier experiment: knowing the opponent's score is worth surprisingly little, but the effect is not zero.
+**Ignoring Bob costs between $0.04$ and $0.71$ percentage points per leg**, with an average of $0.26$. That is about one leg in $400$, and it is largest for the best players, whose legs are short and often decided by a single finish. This confirms what I said in the [post on counting visits]({% post_url 2026-11-04-count-visits-not-darts %}): knowing the opponent's score is worth surprisingly little, but not nothing. That post also said it only matters near the finish, though, and as we'll see, that isn't quite true.
 
 **Race plus lookahead recovers $90\%$ of it**, with an average loss of $0.026$ points per leg. For the tightest players, much of what's left comes from somewhere unexpected: not the finish, but the scoring phase, with more than $181$ left.
 
@@ -85,7 +85,7 @@ With $300$ or more left, the one-player strategy is almost exactly the right thi
 |:--:|
 | The race's error in Alice's win probability, for each score she could leave, with Bob on $401$ and about to throw. |
 
-For the $6$mm player, the race underrates leaving some scores by up to $1$ percentage point and overrates others by up to $0.5$. The differences between neighbouring scores are as large as the differences that should decide the plan, so the lookahead is steered towards the wrong ones. For a $13$mm player, the errors are a third of the size, and the race costs nothing above $181$.
+For the $6$mm player, the race underrates leaving some scores by up to $1$ percentage point and overrates others by up to $0.5$. The differences between neighbouring scores are as large as the differences that should decide the plan, so the lookahead is steered towards the wrong ones. The tall $10$mm player's errors are almost as large. For a $13$mm player, the errors are a third of the size, and the race costs nothing above $181$.
 
 The simple fix is to switch: use race plus lookahead with $181$ or less left, and the one-player strategy above. This brings the average loss down to $0.019$ points per leg (the purple bars above), and the worst down from $0.11$ to $0.065$.
 
@@ -97,7 +97,7 @@ The surrogate in the last post worked because the one-player solutions are extre
 |:--:|
 | The share of the variation between the twelve throws left out by the first few principal components: for the exact game, and for its difference from the race. |
 
-The exact game compresses well ($95\%$ in one component), but almost all of that is the race. The correction does not: the first component carries $47\%$ of it, and it takes ten components to reach $99\%$ of the variation between these twelve throws. To test whether the components generalise, I rebuilt each throw's correction from the other eleven throws' first nine components. This left between $44\%$ and $87\%$ of the correction unexplained (and more than all of it for the $28$mm player, whose correction is tiny), and planning with the race plus the rebuilt correction made slightly worse decisions than the race alone.
+The exact game compresses well ($95\%$ in one component), but almost all of that is the race. The correction does not: the first component carries $47\%$ of it, and it takes ten components to reach $99\%$ of the variation between these twelve throws. To test whether the components generalise, I rebuilt each throw's correction from the first nine components of the other eleven throws (nearly all that eleven throws can give). The rebuilt corrections were out by between $44\%$ and $87\%$ of the correction's own size (rms), and by more than its whole size for the $28$mm player, whose correction is tiny, and planning with the race plus the rebuilt correction made slightly worse decisions than the race alone.
 
 Twelve throws is not many, and with hundreds of solves the components would generalise better. But at up to an hour a solve, with the race already this close, a correction surrogate isn't worth building.
 
@@ -115,7 +115,7 @@ The reason is intuitive. An underdog can't afford to wait until the finish to st
 
 ## One rule for both
 
-So the switch should depend on who's behind, as well as the score. The race already provides a natural measure: Alice's race win probability. I tried rules of the form "use race plus lookahead with $181$ or less left, or when Alice is behind", with "behind" measured either by the race or by the gap in scores. The best on the first sixteen cases I checked used a threshold of $30\%$. Since that threshold was chosen by looking at those cases, I fixed two candidates before checking the remaining four pairs: $30\%$, and the natural choice of $50\%$, "Alice is behind". The remaining eight cases couldn't tell them apart: the two rules lost the same amount on every one.
+So the switch should depend on who's behind, as well as the score. The race already provides a natural measure: Alice's race win probability. I tried rules of the form "use race plus lookahead with $181$ or less left, or when Alice is behind", with "behind" measured either by the race or by the gap in scores. The best on the first sixteen cases I checked used a threshold of $30\%$. Since that threshold was chosen by looking at those cases, I fixed two candidates before checking the remaining four pairs: $30\%$, and the natural choice of $50\%$, "Alice is behind". The remaining eight cases couldn't tell them apart: the two rules lost the same amount on every one. Across all the cases, they differ on just one, the tall $10$mm player between equals ($0.065$ against $0.082$ points per leg), and that is one of the cases $30\%$ was chosen on.
 
 | Rule | equal: average | equal: worst | different: average | different: worst |
 | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ So the switch should depend on who's behind, as well as the score. The race alre
 
 <p style="text-align:center"><em>Win probability lost per leg, in percentage points, over the twelve equal-player cases and the twelve players in the six pairs.</em></p>
 
-So I chose the simpler threshold: **plan the visit with the race whenever Alice has $181$ or less left or the race says she's behind, and play the board otherwise.** This recovers $92\%$ of what ignoring Bob costs between equal players, and $94\%$ between different players.
+So I chose the natural threshold: **plan the visit with the race whenever Alice has $181$ or less left or the race says she's behind, and play the board otherwise.** This recovers $92\%$ of what ignoring Bob costs between equal players, and $94\%$ between different players. Compared with switching on the score alone, it costs equal players a little ($0.021$ points per leg against $0.019$), and saves underdogs a lot.
 
 What's left, about $0.02$ points per leg on average and $0.08$ at worst (for the tall $10$mm player), is mostly the race's uneven errors. Looking two visits ahead would dilute them, but at many times the computational cost, for less than a leg in a thousand. I don't think it's worth it.
 
