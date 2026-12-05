@@ -120,6 +120,8 @@ def target_score(raw):
         return 50, True
     if name == "25":
         return 25, False
+    if name == "MISS":
+        return 0, False
     if name[0] == "T":
         return 3 * int(name[1:]), False
     if name[0] == "D":
