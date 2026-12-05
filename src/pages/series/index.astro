@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import SeriesTile from '../../components/SeriesTile.astro';
+import { SERIES } from '../../config';
+---
+<Base title="Series" description="Posts that belong together, in order.">
+  <div class="container">
+    <header class="page-head">
+      <div class="kicker">Series</div>
+      <h1>Series</h1>
+      <p>Posts that build on each other, best read in order.</p>
+    </header>
+    <div class="grid" style="--min: 320px">{SERIES.map((s) => <SeriesTile series={s} />)}</div>
+  </div>
+</Base>

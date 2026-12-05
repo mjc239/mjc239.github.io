@@ -1,0 +1,15 @@
+---
+import { SITE } from '../config';
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="container">
+    <span>© {year} {SITE.author} · London</span>
+    <nav aria-label="Elsewhere">
+      <a href={SITE.links.github}>GitHub</a>
+      <a href={SITE.links.linkedin}>LinkedIn</a>
+      <a href={SITE.links.twitter}>X / Twitter</a>
+      <a href="/feed.xml">RSS</a>
+    </nav>
+  </div>
+</footer>

@@ -1,0 +1,68 @@
+---
+import Base from '../layouts/Base.astro';
+import PostCard from '../components/PostCard.astro';
+import AppTile from '../components/AppTile.astro';
+import SeriesTile from '../components/SeriesTile.astro';
+import { getPosts, formatDate } from '../lib/posts';
+import { APPS, SERIES, SITE } from '../config';
+
+const posts = await getPosts();
+const [latest, ...rest] = posts;
+const recent = rest.slice(0, 4);
+---
+<Base>
+  <div class="container">
+    <section class="hero">
+      <div class="hero-text">
+        <div class="kicker">{SITE.role}</div>
+        <h1>Michael Cole</h1>
+        <p>
+          I deploy machine learning models and engineering surrogates to production. Here I write long-form analysis of
+          games, mostly darts, and build small apps that put the results to use. PhD in mathematics from Queen Mary
+          University of London; mathematics at Cambridge before that.
+        </p>
+        <div class="hero-links">
+          <a class="btn btn-primary" href="/darts/">Read the darts series</a>
+          <a class="btn" href={SITE.links.github}>GitHub</a>
+          <a class="btn" href={SITE.links.linkedin}>LinkedIn</a>
+          <a class="btn" href={SITE.links.thesis}>PhD thesis</a>
+        </div>
+      </div>
+      {latest && (
+        <a class="card hero-card" href={latest.url}>
+          {latest.image && <div class="card-media"><img src={latest.image} alt="" /></div>}
+          <div class="card-body">
+            <span class="meta">Latest · {formatDate(latest.date, 'short')} · {latest.minutes} min</span>
+            <span class="card-title" style="font-size: 19px">{latest.title}</span>
+            <p class="card-text">{latest.excerpt}</p>
+          </div>
+        </a>
+      )}
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Recent posts</h2><a class="more-link" href="/posts/">All posts →</a></div>
+      <div class="grid" style="--min: 240px">{recent.map((post) => <PostCard post={post} />)}</div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Apps</h2><a class="more-link" href="/apps/">About the apps →</a></div>
+      <div class="grid" style="--min: 320px">{APPS.map((app) => <AppTile app={app} />)}</div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Series</h2></div>
+      <div class="grid" style="--min: 320px">{SERIES.map((s) => <SeriesTile series={s} />)}</div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; padding: 72px 0 72px; }
+  .hero-text { flex: 999 1 520px; min-width: 0; }
+  .hero h1 { margin: 14px 0 18px; font-size: clamp(40px, 6vw, 56px); line-height: 1.02; font-weight: 700; letter-spacing: -0.035em; }
+  .hero-text p { margin: 0 0 28px; font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 580px; }
+  .hero-links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero-card { flex: 1 1 360px; min-width: 0; }
+  @media (max-width: 640px) { .hero { padding: 40px 0 56px; gap: 36px; } }
+</style>

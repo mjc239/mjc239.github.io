@@ -7,9 +7,9 @@ returns to the score the visit started on, cost = one per visit) with the
 DartsStrats solver, and writes everything the browser needs to colour the
 board for any state, with no solving in the browser:
 
-    apps/darts/data/levels.json      the throw shapes, their levels, and the file layout
-    apps/darts/data/points.json      the aiming grid (mm) and a name for each point
-    apps/darts/data/<shape>-NN.bin   one file per shape and level, little-endian,
+    public/apps/darts/data/levels.json      the throw shapes, their levels, and the file layout
+    public/apps/darts/data/points.json      the aiming grid (mm) and a name for each point
+    public/apps/darts/data/<shape>-NN.bin   one file per shape and level, little-endian,
                                      in the order levels.json's `layout` lists:
         P      uint16[n_points * n_scores]   P(score j | aim i), scaled by 65535
         CO     uint16[n_points * n_checkout] P(checkout on score c | aim i)
@@ -247,7 +247,7 @@ def export_level(model, sigma, k, outdir, points_ref, darts_mod, rng):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--darts-repo", default=os.path.join(SITE, "..", "DartsStrats"))
-    ap.add_argument("--out", default=os.path.join(SITE, "apps", "darts", "data"))
+    ap.add_argument("--out", default=os.path.join(SITE, "public", "apps", "darts", "data"))
     ap.add_argument("--models", nargs="*", default=None,
                     help="only these shapes, for trying things out; levels.json then lists only "
                          "these (default: all of them)")

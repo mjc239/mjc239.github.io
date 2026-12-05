@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+---
+<Base title="About" description="Michael Cole: senior machine learning engineer at PhysicsX in London, PhD in mathematics.">
+  <div class="container about">
+    <img class="portrait" src="/assets/images/my_face.jpg" alt="Michael Cole" width="200" height="200" />
+    <div class="about-text">
+      <div class="kicker">{SITE.role}</div>
+      <h1>About me</h1>
+      <p>I'm a Senior Machine Learning Engineer at <a href="https://www.physicsx.ai/">PhysicsX</a>, based in London, where I work on deploying ML models and engineering surrogates to customer production environments.</p>
+      <p>Previously, I was a Data Science Manager at <a href="https://c3.ai/">C3 AI</a>, developing data science solutions for customers across a range of industries. Before that, I was a Data Scientist and Quantitative Researcher in the Fixed Income division at <a href="https://www.nomura.com/">Nomura</a>.</p>
+      <p>I completed my PhD in Mathematics at Queen Mary University of London in 2018. My <a href={SITE.links.thesis}>thesis</a> was on characterisations of black hole spacetimes in general relativity. Before that, I studied Mathematics at the University of Cambridge.</p>
+      <div class="hero-links">
+        <a class="btn" href={SITE.links.github}>GitHub</a>
+        <a class="btn" href={SITE.links.linkedin}>LinkedIn</a>
+        <a class="btn" href={SITE.links.twitter}>X / Twitter</a>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .about { display: flex; flex-wrap: wrap; gap: 48px; padding-top: 72px; align-items: flex-start; max-width: 960px; }
+  .portrait { width: 200px; height: 200px; object-fit: cover; border-radius: 16px; flex: none; }
+  .about-text { flex: 1 1 420px; min-width: 0; }
+  h1 { margin: 10px 0 20px; font-size: clamp(34px, 5vw, 46px); line-height: 1.08; letter-spacing: -0.03em; }
+  p { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--text); margin: 0 0 1.1em; }
+  p a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-soft); text-underline-offset: 3px; }
+  .hero-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  @media (max-width: 640px) { .about { padding-top: 40px; gap: 28px; } .portrait { width: 120px; height: 120px; } }
+</style>

@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import PostRow from './PostRow.astro';
+import { getSeriesPosts } from '../lib/posts';
+import { SERIES } from '../config';
+
+interface Props { id: string; image?: string; imageAlt?: string }
+const { id, image, imageAlt = '' } = Astro.props;
+const series = SERIES.find((s) => s.id === id)!;
+const posts = await getSeriesPosts(id);
+---
+<Base title={series.title} description={series.blurb} image={image}>
+  <div class="container" style="max-width: 900px">
+    <header class="page-head">
+      <div class="kicker">Series · {posts.length} posts</div>
+      <h1>{series.title}</h1>
+      <div class="intro"><slot /></div>
+    </header>
+    {image && <img class="series-image" src={image} alt={imageAlt} />}
+    <div class="rows">
+      {posts.map((p) => <PostRow post={p} label={`Part ${p.series!.part}`} />)}
+    </div>
+  </div>
+</Base>
+
+<style>
+  .intro :global(p) { margin: 0 0 12px; font-size: 18px; line-height: 1.6; color: var(--muted); }
+  .intro :global(ul) { margin: 0; padding-left: 1.2em; font-size: 17px; line-height: 1.6; color: var(--muted); }
+  .series-image { display: block; width: 100%; max-height: 340px; object-fit: contain; margin: 0 0 40px; border-radius: var(--radius); background: #fff; border: 1px solid var(--border); padding: 12px; }
+</style>

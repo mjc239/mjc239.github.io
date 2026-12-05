@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostRow from '../../components/PostRow.astro';
+import { getPosts } from '../../lib/posts';
+
+const posts = await getPosts();
+const years = [...new Set(posts.map((p) => p.date.getUTCFullYear()))];
+---
+<Base title="All posts" description="Every post, newest first.">
+  <div class="container" style="max-width: 900px">
+    <header class="page-head">
+      <div class="kicker">{posts.length} posts</div>
+      <h1>All posts</h1>
+      <p>Long-form analysis of darts and other games, worked puzzle solutions, and notes on reinforcement learning.</p>
+    </header>
+    {years.map((y) => (
+      <section>
+        <h2 class="year">{y}</h2>
+        <div class="rows">
+          {posts.filter((p) => p.date.getUTCFullYear() === y).map((p) => <PostRow post={p} showSeries />)}
+        </div>
+      </section>
+    ))}
+  </div>
+</Base>

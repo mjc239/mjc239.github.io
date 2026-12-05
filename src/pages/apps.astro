@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import AppTile from '../components/AppTile.astro';
+import { APPS } from '../config';
+---
+<Base title="Apps" description="Small web apps: solvers for darts and Yahtzee, and live boards for London trains and planes.">
+  <div class="container">
+    <header class="page-head">
+      <div class="kicker">Apps</div>
+      <h1>Small web apps</h1>
+      <p>Solvers that put the analysis from the posts to use, and a couple of live boards for things going past in West London.</p>
+    </header>
+    <div class="grid" style="--min: 340px">{APPS.map((app) => <AppTile app={app} />)}</div>
+  </div>
+</Base>

@@ -1,0 +1,12 @@
+---
+import type { App } from '../config';
+interface Props { app: App }
+const { app } = Astro.props;
+---
+<a class="tile" href={app.href} rel={app.external ? 'noopener' : undefined}>
+  <div class="tile-head">
+    <span class="card-title">{app.name}</span>
+    <span class="chip">{app.kind}</span>
+  </div>
+  <p class="card-text">{app.blurb}</p>
+</a>

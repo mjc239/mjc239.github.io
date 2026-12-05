@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import PostRow from '../components/PostRow.astro';
+import { getPosts } from '../lib/posts';
+
+const posts = await getPosts();
+const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
+const id = (t: string) => t.replace(/\s+/g, '-');
+---
+<Base title="Tags" description="Posts by topic.">
+  <div class="container" style="max-width: 900px">
+    <header class="page-head">
+      <div class="kicker">Tags</div>
+      <h1>Posts by topic</h1>
+      <p style="display: flex; flex-wrap: wrap; gap: 8px">
+        {tags.map((t) => <a class="chip" href={`#${id(t)}`}>#{t} · {posts.filter((p) => p.tags.includes(t)).length}</a>)}
+      </p>
+    </header>
+    {tags.map((t) => (
+      <section id={id(t)}>
+        <h2 class="year">#{t}</h2>
+        <div class="rows">{posts.filter((p) => p.tags.includes(t)).map((p) => <PostRow post={p} />)}</div>
+      </section>
+    ))}
+  </div>
+</Base>
