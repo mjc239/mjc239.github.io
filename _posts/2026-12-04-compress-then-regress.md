@@ -209,7 +209,7 @@ $$
 |:--:|
 | The share of held-out values whose error is within $k$ predicted standard deviations. A calibrated Gaussian model follows the dashed line. |
 
-On the $48$ held-out throws, the processes' variance alone is overconfident: $85\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.3\%$ and $70\%$, and the median standardised error is $0.65$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; with $256$ design throws, it isn't. With fewer, it is: a later experiment found that at $128$ throws only $90$ to $92\%$ of held-out errors fall within two standard deviations, and that estimating the truncation by 5-fold cross-validation restores $94$ to $97\%$.
+On the $48$ held-out throws, the processes' variance alone is overconfident: $85\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.3\%$ and $70\%$, and the median standardised error is $0.65$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; with $256$ design throws, it isn't. With fewer, it is: at $128$ throws, only $90$ to $92\%$ of held-out errors fall within two standard deviations, and that estimating the truncation by 5-fold cross-validation restores $94$ to $97\%$.
 
 ## Judge it by its decisions
 
@@ -321,12 +321,11 @@ What have we learned about the surrogate?
 - Judged by its decisions, the surrogate is very accurate, losing $0.0001$ visits per aim, and its uncertainty is calibrated once the truncation error is included.
 - Its remaining error is split between truncation and regression, and more exact solves, rather than cleverer transforms of the values, are the best way to reduce it.
 
-There are also a few directions I haven't tried yet:
+The section above suggests more data is the best lever, and the original design was fixed in advance. But the surrogate knows where it is least certain (the tight, elongated edge of the region), so it can choose its own next solves. Growing the design in batches, each chosen to reduce the surrogate's integrated variance, needs about half as many solves for the same value accuracy, and ends $14\%$ better at $256$ throws ($0.0063$ against $0.0073$ visits rms). But the decision loss stays at $0.0001$ visits per aim whichever way the solves are chosen: a floor that the choice of solves doesn't move.
 
-- **Choose the next solves with the model's own uncertainty.** The design was fixed in advance, and the section above suggests more data is the best lever. The surrogate knows where it is least certain (the tight, elongated edge of the region), and active learning would put new solves there.
+There are also two directions I haven't tried yet:
 
-  *Update:* I've since tried this. Choosing each batch of solves to reduce the surrogate's integrated variance needs about half as many solves for the same value accuracy, and ends $14\%$ better at $256$ throws ($0.0063$ against $0.0073$ visits rms). But the decision loss stays at $0.0001$ visits per aim whichever way the solves are chosen: a floor that the choice of solves doesn't move. The details are in `notebooks/experiments/30-choosing-the-solves.ipynb`.
 - **A non-linear compression.** Local PCA shows the curvature costs about a factor of two in linear components. A genuinely non-linear method, such as a Gaussian process latent variable model or an autoencoder, could follow the curve with fewer dimensions, at the cost of the simple, exact uncertainty propagation PCA allows.
 - **Run it in the browser.** The fitted model is just arrays: the mean, forty components, and for each process its design points, weights and hyperparameters. That is about $2.6$MB, and a prediction is fast enough for an interactive figure: drag the size, shape and tail of a throw and watch the value of every finish change.
 
-The code is in the [DartsStrats repository](https://github.com/mjc239/DartsStrats): the surrogate in `darts/surrogate.py`, the exact solves in `results/surrogate/`, its evaluation in `notebooks/experiments/28-a-surrogate-for-the-solved-game.ipynb`, and the figures for this post in `notebooks/Posts/2026-12-surrogate.ipynb`.
+The code is in the [DartsStrats repository](https://github.com/mjc239/DartsStrats): the surrogate in `darts/surrogate.py`, the exact solves in `results/surrogate/`, its evaluation in `notebooks/experiments/28-a-surrogate-for-the-solved-game.ipynb`, choosing the solves in `notebooks/experiments/30-choosing-the-solves.ipynb`, and the figures for this post in `notebooks/Posts/2026-12-surrogate.ipynb`.
