@@ -13,7 +13,7 @@ tags:
 
 Every strategy in this series so far has had one goal: finish in as few visits as possible. Alice plays the board, and Bob might as well not be there. In the [post on counting visits](/count-visits-not-darts/), I noted that this is one of two big simplifying assumptions, and promised to come back to it. Real players don't ignore their opponent. If Bob is sitting on $32$, Alice can't afford to spend a visit setting up her favourite double. Several visits behind, she should probably take more risk than the board-only strategy would.
 
-It is possible to solve the game properly. The state becomes both players' scores, and the goal becomes Alice's probability of winning the leg. But this is far more expensive. A one-player solve takes a few seconds; the full two-player game takes between $12$ minutes and an hour for each pair of players. And in the [last post](/compress-then-regress/), I built a surrogate model that gives the solution for any throw without solving anything. A two-player version of that surrogate would need to learn from both players' throws, which means many more of these slow solves.
+It is possible to solve the game properly. The state becomes both players' scores, and the goal becomes Alice's probability of winning the leg. Martin Haugh and Chun Wang did this in [Play Like the Pros? Solving the Game of Darts as a Dynamic Zero-Sum Game](https://arxiv.org/abs/2011.11031), extending Graham Baird's one-player model to two players. But this is far more expensive. A one-player solve takes a few seconds; the full two-player game takes between $12$ minutes and an hour for each pair of players. And in the [last post](/compress-then-regress/), I built a surrogate model that gives the solution for any throw without solving anything. A two-player version of that surrogate would need to learn from both players' throws, which means many more of these slow solves.
 
 So before building one, it is worth asking whether we need it. In this post, we'll compare the exact two-player game with a much cheaper approximation, and find that the approximation, plus a little lookahead, captures almost all of the value of watching Bob. The catch is the underdog, who needs it for the whole leg, not just at the finish.
 
@@ -37,7 +37,7 @@ $$
 W_{\text{race}}(u, v) = \sum_{n} P\big(N_A(u) = n\big)\, P\big(N_B(v) \geq n\big).
 $$
 
-The distribution of $N_A(u)$ comes from the one-player solve: the strategy defines a Markov chain on scores, one visit at a time, and the distribution of the number of steps to finish follows from iterating it. So the race needs nothing more than the one-player solves we already have, and a matrix product. From here on, "the race" also means this win probability, $W_{\text{race}}$.
+The distribution of $N_A(u)$ comes from the one-player solve: the strategy defines a Markov chain on scores, one visit at a time, and the distribution of the number of steps to finish follows from iterating it. So the race needs nothing more than the one-player solves we already have, and a matrix product. Baird suggested something similar at the end of his paper, using the opponent's expected number of visits; the race uses the whole distribution. From here on, "the race" also means this win probability, $W_{\text{race}}$.
 
 | ![The race](/assets/images/2026-12-two-player/the-race.png) |
 |:--:|
