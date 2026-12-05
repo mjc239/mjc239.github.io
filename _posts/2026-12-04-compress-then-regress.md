@@ -20,7 +20,7 @@ Every strategy in this series comes from an exact solve: value iteration over ev
 
 This works well when we know how Alice throws, but not when we don't. In the [last post]({% post_url 2026-12-02-learning-a-player %}), the belief about Alice's throw was a cloud of $512$ candidate throws, each needing its own solution at every decision. In an app, a slider over throw shape wants a new solution every time it moves. Neither can wait several seconds per throw.
 
-This is a familiar problem in the computer experiments literature: an expensive, deterministic simulator, with a low-dimensional input and a high-dimensional output, that we want to evaluate quickly anywhere in its input space. The standard answer is an *emulator* (or surrogate): fit a statistical model to a few hundred runs of the simulator, and use the model instead. This post describes the one I built for $501$, which compresses the solutions with principal components and regresses each component on the throw with a Gaussian process. It is accurate enough that decisions made from it lose $0.0001$ visits per dart, it knows how uncertain it is, and its components turn out to have clean interpretations: one of them has rediscovered the geometry of the double ring.
+This is a familiar problem in the computer experiments literature: an expensive, deterministic simulator, with a low-dimensional input and a high-dimensional output, that we want to evaluate quickly anywhere in its input space. The standard answer is an *emulator* (or surrogate): fit a statistical model to a few hundred runs of the simulator, and use the model instead. This post describes the one I built for $501$, which compresses the solutions with principal components and regresses each component on the throw with a Gaussian process. It is accurate enough that decisions made from it lose $0.0001$ visits per aim, it knows how uncertain it is, and its components turn out to have clean interpretations: one of them has rediscovered the geometry of the double ring.
 
 ## What to learn, and what not to
 
@@ -86,7 +86,7 @@ Stack the $256$ value vectors into a matrix $Y \in \mathbb{R}^{256 \times 15902}
 |:--:|
 | Left: the share of the variation between throws that the first $k$ components leave out. Right: the resulting rms error over all $15{,}902$ values of every design throw. |
 
-How compressible are the value tables? Extremely: the first component alone carries $99.74\%$ of the variation between throws. Ten components reconstruct every value of every design throw to within $0.013$ visits rms, and forty to $0.0037$ visits. The surrogate keeps forty, so the problem becomes learning $40$ smooth scalar functions of four inputs, instead of $15{,}902$.
+How compressible are the value tables? Extremely: the first component alone carries $99.74\%$ of the variation between throws. Ten components reconstruct the values of the design throws with an rms error of $0.013$ visits, and forty with $0.0037$ visits. The surrogate keeps forty, so the problem becomes learning $40$ smooth scalar functions of four inputs, instead of $15{,}902$.
 
 ## What the components mean
 
@@ -117,9 +117,9 @@ So the effective dimension of the solutions is small, close to the number of inp
 
 ### Shape, and the double ring
 
-PC3 represents the shape of the group (tall versus wide), and PC4 its lean. Their scores correlate at $0.95$ with $e_1$ and $e_2$ respectively, and their loadings are almost zero above about $100$: the shape of a group barely matters when scoring, and matters a lot when finishing. On the visits from each double, their loadings have a striking pattern.
+PC3 represents the shape of the group (tall versus wide), and PC4 its lean. Their scores correlate at $0.95$ with $e_1$ and $e_2$ respectively, and their loadings are almost zero above about $100$: the shape of a group barely matters when scoring, and matters a lot when finishing. Where they matter most is the doubles, and the board suggests what to look for there.
 
-Why would this be? The double ring is thin radially and long around the board, so an elongated group should do well at the doubles where its long axis runs along the ring, and badly where it runs across it. If the components had learned this, each double's loading should follow the second angular harmonic of its position on the board, the same harmonic the shape coordinates use. Taking $\vartheta$ as each double's angle from the top of the board:
+The double ring is thin radially and long around the board, so an elongated group should do well at the doubles where its long axis runs along the ring, and badly where it runs across it. If the components had learned this, each double's loading should follow the second angular harmonic of its position on the board, the same harmonic the shape coordinates use. Taking $\vartheta$ as each double's angle from the top of the board:
 
 - PC3's loadings on the twenty doubles correlate at $-0.78$ with $\cos 2\vartheta$;
 - PC4's correlate at $+0.76$ with $\sin 2\vartheta$;
@@ -209,7 +209,7 @@ $$
 |:--:|
 | The share of held-out values whose error is within $k$ predicted standard deviations. A calibrated Gaussian model follows the dashed line. |
 
-On the $48$ held-out throws, the processes' variance alone is overconfident: $85\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.3\%$ and $70\%$, and the median standardised error is $0.65$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; on held-out throws, it isn't.
+On the $48$ held-out throws, the processes' variance alone is overconfident: $85\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.3\%$ and $70\%$, and the median standardised error is $0.65$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; with $256$ design throws, it isn't. With fewer, it is: at $128$ throws, only $90$ to $92\%$ of held-out errors fall within two standard deviations, and that estimating the truncation by 5-fold cross-validation restores $94$ to $97\%$.
 
 ## Judge it by its decisions
 
@@ -242,7 +242,7 @@ $$
 There are several interesting observations:
 
 - **The decisions are much better than the values.** An aim is only affected by the *differences* between the values of the states it can reach, so any error shared by those states costs nothing. A decision loss of $0.0001$ visits per aim means a few thousandths of a visit over a whole leg.
-- **Value error doesn't predict decision quality.** With $20$ components, the values are more accurate than with $64$ throws and $40$ components, but the decisions are just as bad. Whatever the last twenty components carry, it matters more for decisions than their tiny share of the variance suggests.
+- **Value error doesn't predict decision quality.** With $20$ components, the values are more accurate than with $128$ throws and $40$ components ($0.007$ against $0.009$ visits), but the decisions are almost twice as bad ($0.00020$ against $0.00012$ visits per aim). Whatever the last twenty components carry, it matters more for decisions than their tiny share of the variance suggests.
 - **Regression beats lookup by a factor of ten.** Using the nearest solved throw gets the values wrong by three quarters of a visit on average, and costs ten times as much in decisions. In four dimensions, $256$ throws are far apart.
 - **More data helps steadily.** $64$, $128$ and $256$ throws give $0.00022$, $0.00012$ and $0.00010$ visits per aim.
 - **The weakest region is the edge of the design.** The three worst held-out throws are all tight ($5$ to $7$mm), strongly elongated and Gaussian, where the region ends in two directions at once.
@@ -316,15 +316,16 @@ The surrogate made it possible to put a belief over the whole throw (size, shape
 
 What have we learned about the surrogate?
 
-- The solved game is extremely compressible: the first principal component carries $99.74\%$ of the variation between throwing distributions, and $40$ components reconstruct every value to within $0.004$ visits.
+- The solved game is extremely compressible: the first principal component carries $99.74\%$ of the variation between throwing distributions, and $40$ components reconstruct the values with an rms error of $0.004$ visits.
 - The components have clear meanings: size, the curvature of the size direction, and two shape components that follow the double ring's second harmonic.
 - Judged by its decisions, the surrogate is very accurate, losing $0.0001$ visits per aim, and its uncertainty is calibrated once the truncation error is included.
 - Its remaining error is split between truncation and regression, and more exact solves, rather than cleverer transforms of the values, are the best way to reduce it.
 
-There are also a few directions I haven't tried yet:
+The section above suggests more data is the best lever, and the original design was fixed in advance. But the surrogate knows where it is least certain (the tight, elongated edge of the region), so it can choose its own next solves. Growing the design in batches, each chosen to reduce the surrogate's integrated variance, needs about half as many solves for the same value accuracy, and ends $14\%$ better at $256$ throws ($0.0063$ against $0.0073$ visits rms). But the decision loss stays at $0.0001$ visits per aim whichever way the solves are chosen: a floor that the choice of solves doesn't move.
 
-- **Choose the next solves with the model's own uncertainty.** The design was fixed in advance, and the section above suggests more data is the best lever. The surrogate knows where it is least certain (the tight, elongated edge of the region), and active learning would put new solves there.
+There are also two directions I haven't tried yet:
+
 - **A non-linear compression.** Local PCA shows the curvature costs about a factor of two in linear components. A genuinely non-linear method, such as a Gaussian process latent variable model or an autoencoder, could follow the curve with fewer dimensions, at the cost of the simple, exact uncertainty propagation PCA allows.
 - **Run it in the browser.** The fitted model is just arrays: the mean, forty components, and for each process its design points, weights and hyperparameters. That is about $2.6$MB, and a prediction is fast enough for an interactive figure: drag the size, shape and tail of a throw and watch the value of every finish change.
 
-The code is in the [DartsStrats repository](https://github.com/mjc239/DartsStrats): the surrogate in `darts/surrogate.py`, the exact solves in `results/surrogate/`, its evaluation in `notebooks/experiments/28-a-surrogate-for-the-solved-game.ipynb`, and the figures for this post in `notebooks/Posts/2026-12-surrogate.ipynb`.
+The code is in the [DartsStrats repository](https://github.com/mjc239/DartsStrats): the surrogate in `darts/surrogate.py`, the exact solves in `results/surrogate/`, its evaluation in `notebooks/experiments/28-a-surrogate-for-the-solved-game.ipynb`, choosing the solves in `notebooks/experiments/30-choosing-the-solves.ipynb`, and the figures for this post in `notebooks/Posts/2026-12-surrogate.ipynb`.
