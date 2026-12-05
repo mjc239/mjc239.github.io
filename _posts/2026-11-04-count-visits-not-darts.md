@@ -56,7 +56,7 @@ where
 
 ### It looks big, but it isn't
 
-At first, this looks like a lot more work: there are about $80{,}000$ reachable combinations of $(u, d, s)$, each requiring an optimisation over the $\sim 30{,}000$ possible aiming points. However, we can take advantage of a simple property of the board: the maximum score with a single dart is $60$, so a player on $62$ or more cannot bust with that dart. Therefore:
+At first, this looks like a lot more work: there are about $80{,}000$ reachable combinations of $(u, d, s)$, each requiring an optimisation over the $36{,}201$ possible aiming points. However, we can take advantage of a simple property of the board: the maximum score with a single dart is $60$, so a player on $62$ or more cannot bust with that dart. Therefore:
 
 - on the third dart, the starting score of the visit only matters below $62$, as above this score a bust is impossible;
 - on the second dart, it only matters below $122$;
@@ -150,7 +150,7 @@ Almost all of the difference occurs when checking out. Scores of $40$ or less ac
 
 What can we conclude about Alice's strategy?
 
-- Counting visits changes the checkout strategy, rather than the scoring strategy. Above $40$, the changes considered in this post do not affect the advice.
+- Counting visits changes the checkout strategy, rather than the scoring strategy. Above $40$, the changes considered in this post barely affect the advice.
 - With darts remaining, a miss is preferable to a bust. On a low double, the first aiming point should therefore be slightly outside the double, moving to the centre for the final dart.
 - Avoid the madhouse. It is the worst finish to leave, and becomes more costly as the player's ability decreases.
 
