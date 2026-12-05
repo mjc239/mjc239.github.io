@@ -119,7 +119,7 @@ where we choose the standard deviation $\sigma=40$mm. Then, we can follow the ab
 
 Some initial observations from this plot are:
 - For scores above around $50$, the state values are approximately linear. For large enough player scores, given the player's ability, they are looking to maximise the expected score on each dart, so are aiming for roughly the same place on the board each time.
-- For scores below around $50$, the state values oscillate around a value of about $-27$, corresponding to an expected number of $27$ darts until checkout. Clearly, this player has trouble hitting a double to check out, so takes about the same number of throws regardless. There is a difference between odd and even states, due to the player needing to finish on an even score, which can be seen by zooming in on this region:
+- For scores below around $50$, the state values oscillate around a value of about $-28$, corresponding to an expected number of $28$ darts until checkout. Clearly, this player has trouble hitting a double to check out, so takes about the same number of throws regardless. There is a difference between odd and even states, due to the player needing to finish on an even score, which can be seen by zooming in on this region:
 
     
 ![png](/assets/images/20241120/20241120_output_19_0.png)
