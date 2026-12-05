@@ -112,6 +112,23 @@ check(isLegalState(man, 2, 3, 4) && !isLegalState(man, 2, 2, 65) && isLegalState
 check(!isLegalState(man, 100, 2, 123) && isLegalState(man, 100, 3, 123), "23 is two darts, not one");
 check(startMatters(man, 40, 3) && !startMatters(man, 70, 3) && startMatters(man, 100, 2), "when the start matters");
 
+// 3b. the throw-away action: a certain miss, used by a novice to avoid a bust (Baird's example)
+{
+  check(pts.miss === man.miss && pts.miss === man.n_points - 1 && pts.names[pts.name[pts.miss]] === "MISS", "miss point");
+  const N = level("round", 0); // the widest round level, 80 mm
+  const out = dartOutcome(N, pts.miss, 8);
+  check(out.miss === 1 && out.checkout === 0 && out.bust === 0, `a miss is certain: ${JSON.stringify(out)}`);
+  check(policy(N, 8, 3, 128) === pts.miss, "on 8 with the visit started on 128, a novice throws the dart away");
+  check(policy(L, 8, 3, 128) !== pts.miss, "a county player goes for the double");
+  const q = aimValues(N, 2, 2, 3);
+  check(argmin(q) === pts.miss, "on 2 from 3, a novice throws the dart away");
+  let used = 0;
+  for (let u = 2; u <= 501; u++) if (policy(N, u, 1, u) === pts.miss) used++;
+  check(used === 0, "nobody throws away the first dart of a visit");
+  const nb = gridNeighbours(pts);
+  check(nb[pts.miss * 9] === pts.miss && nb[pts.miss * 9 + 1] === -1, "the miss has no grid neighbours");
+}
+
 // 4. learn as you play: the belief and rule B, against an independent Python version
 const lf = fixture.learning;
 const comps = components(man);
@@ -136,9 +153,9 @@ for (const st of lf.states) {
 }
 check(worstQ < 1e-9, `rule B's aim values differ by ${worstQ}`);
 // a component whose level has not loaded is left out, and comes back when it does
-const partial = (fam, k) => (fam === "heavy" && k > 3 ? null : level(fam, k));
+const partial = (fam, k) => (fam === "heavy" && k > 6 ? null : level(fam, k));
 const wp = posterior(comps, partial, lf.sigma0, lf.log, lf.now);
-check(comps.every((c, k) => (c.family === "heavy" && c.k1 > 3 ? wp[k] === 0 : wp[k] > 0)), "unloaded levels get no weight");
+check(comps.every((c, k) => (c.family === "heavy" && c.k1 > 6 ? wp[k] === 0 : wp[k] > 0)), "unloaded levels get no weight");
 
 // 5. keeping score
 let g = newLeg(null);
