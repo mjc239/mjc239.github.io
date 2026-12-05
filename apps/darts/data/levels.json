@@ -12,115 +12,147 @@
    "levels": [
     {
      "file": "round-00.bin",
-     "sigma": 33.0,
-     "average": 27.5,
-     "band": "Pub",
-     "visits_501": 19.94,
-     "bytes": 1385294
+     "sigma": 80.0,
+     "average": 10.0,
+     "band": "Beginner",
+     "visits_501": 62.95,
+     "bytes": 1385424
     },
     {
      "file": "round-01.bin",
+     "sigma": 65.0,
+     "average": 13.4,
+     "band": "Beginner",
+     "visits_501": 45.67,
+     "bytes": 1385424
+    },
+    {
+     "file": "round-02.bin",
+     "sigma": 50.0,
+     "average": 18.3,
+     "band": "Beginner",
+     "visits_501": 31.902,
+     "bytes": 1385424
+    },
+    {
+     "file": "round-03.bin",
+     "sigma": 40.0,
+     "average": 23.0,
+     "band": "Pub",
+     "visits_501": 24.438,
+     "bytes": 1385424
+    },
+    {
+     "file": "round-04.bin",
+     "sigma": 33.0,
+     "average": 27.5,
+     "band": "Pub",
+     "visits_501": 19.938,
+     "bytes": 1385424
+    },
+    {
+     "file": "round-05.bin",
      "sigma": 27.0,
      "average": 32.8,
      "band": "Pub",
      "visits_501": 16.422,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-02.bin",
+     "file": "round-06.bin",
      "sigma": 23.0,
      "average": 37.6,
      "band": "Club",
      "visits_501": 14.154,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-03.bin",
+     "file": "round-07.bin",
      "sigma": 20.0,
      "average": 42.3,
      "band": "Club",
      "visits_501": 12.481,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-04.bin",
+     "file": "round-08.bin",
      "sigma": 18.0,
      "average": 46.4,
      "band": "League",
      "visits_501": 11.344,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-05.bin",
+     "file": "round-09.bin",
      "sigma": 16.0,
      "average": 51.4,
      "band": "League",
      "visits_501": 10.206,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-06.bin",
+     "file": "round-10.bin",
      "sigma": 14.5,
      "average": 56.2,
      "band": "League",
      "visits_501": 9.334,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-07.bin",
+     "file": "round-11.bin",
      "sigma": 13.0,
      "average": 61.8,
      "band": "Super league",
      "visits_501": 8.491,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-08.bin",
+     "file": "round-12.bin",
      "sigma": 11.5,
      "average": 68.4,
      "band": "Super league",
      "visits_501": 7.685,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-09.bin",
+     "file": "round-13.bin",
      "sigma": 10.0,
      "average": 76.2,
      "band": "County",
      "visits_501": 6.915,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-10.bin",
+     "file": "round-14.bin",
      "sigma": 8.5,
      "average": 85.3,
      "band": "Tour pro",
      "visits_501": 6.201,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-11.bin",
+     "file": "round-15.bin",
      "sigma": 7.5,
      "average": 92.1,
      "band": "Tour pro",
      "visits_501": 5.755,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-12.bin",
+     "file": "round-16.bin",
      "sigma": 6.5,
      "average": 99.9,
      "band": "World class",
      "visits_501": 5.322,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "round-13.bin",
+     "file": "round-17.bin",
      "sigma": 5.5,
      "average": 108.7,
      "band": "World class",
      "visits_501": 4.886,
-     "bytes": 1385294
+     "bytes": 1385424
     }
    ]
   },
@@ -131,59 +163,83 @@
    "levels": [
     {
      "file": "heavy-00.bin",
-     "sigma": 33.0,
-     "average": 30.3,
-     "band": "Pub",
-     "visits_501": 18.096,
-     "bytes": 1385294
+     "sigma": 80.0,
+     "average": 18.5,
+     "band": "Beginner",
+     "visits_501": 31.401,
+     "bytes": 1385424
     },
     {
      "file": "heavy-01.bin",
+     "sigma": 60.0,
+     "average": 23.3,
+     "band": "Pub",
+     "visits_501": 24.189,
+     "bytes": 1385424
+    },
+    {
+     "file": "heavy-02.bin",
+     "sigma": 45.0,
+     "average": 26.3,
+     "band": "Pub",
+     "visits_501": 21.167,
+     "bytes": 1385424
+    },
+    {
+     "file": "heavy-03.bin",
+     "sigma": 33.0,
+     "average": 30.3,
+     "band": "Pub",
+     "visits_501": 18.094,
+     "bytes": 1385424
+    },
+    {
+     "file": "heavy-04.bin",
      "sigma": 23.0,
      "average": 37.9,
      "band": "Club",
      "visits_501": 14.156,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "heavy-02.bin",
+     "file": "heavy-05.bin",
      "sigma": 18.0,
      "average": 46.0,
      "band": "League",
      "visits_501": 11.509,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "heavy-03.bin",
+     "file": "heavy-06.bin",
      "sigma": 14.5,
      "average": 55.9,
      "band": "League",
      "visits_501": 9.443,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "heavy-04.bin",
+     "file": "heavy-07.bin",
      "sigma": 11.5,
      "average": 68.4,
      "band": "Super league",
      "visits_501": 7.713,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "heavy-05.bin",
+     "file": "heavy-08.bin",
      "sigma": 8.5,
      "average": 85.8,
      "band": "Tour pro",
      "visits_501": 6.178,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "heavy-06.bin",
+     "file": "heavy-09.bin",
      "sigma": 6.5,
      "average": 100.6,
      "band": "World class",
      "visits_501": 5.295,
-     "bytes": 1385294
+     "bytes": 1385424
     }
    ]
   },
@@ -194,59 +250,83 @@
    "levels": [
     {
      "file": "tall-00.bin",
-     "sigma": 33.0,
-     "average": 27.4,
-     "band": "Pub",
-     "visits_501": 20.068,
-     "bytes": 1385294
+     "sigma": 80.0,
+     "average": 9.9,
+     "band": "Beginner",
+     "visits_501": 64.796,
+     "bytes": 1385424
     },
     {
      "file": "tall-01.bin",
+     "sigma": 60.0,
+     "average": 14.8,
+     "band": "Beginner",
+     "visits_501": 41.398,
+     "bytes": 1385424
+    },
+    {
+     "file": "tall-02.bin",
+     "sigma": 45.0,
+     "average": 20.4,
+     "band": "Pub",
+     "visits_501": 28.267,
+     "bytes": 1385424
+    },
+    {
+     "file": "tall-03.bin",
+     "sigma": 33.0,
+     "average": 27.4,
+     "band": "Pub",
+     "visits_501": 20.056,
+     "bytes": 1385424
+    },
+    {
+     "file": "tall-04.bin",
      "sigma": 23.0,
      "average": 38.2,
      "band": "Club",
      "visits_501": 13.917,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "tall-02.bin",
+     "file": "tall-05.bin",
      "sigma": 18.0,
      "average": 47.9,
      "band": "League",
      "visits_501": 11.008,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "tall-03.bin",
+     "file": "tall-06.bin",
      "sigma": 14.5,
      "average": 57.4,
      "band": "League",
      "visits_501": 9.154,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "tall-04.bin",
+     "file": "tall-07.bin",
      "sigma": 11.5,
      "average": 68.1,
      "band": "Super league",
      "visits_501": 7.713,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "tall-05.bin",
+     "file": "tall-08.bin",
      "sigma": 8.5,
      "average": 81.8,
      "band": "County",
      "visits_501": 6.427,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "tall-06.bin",
+     "file": "tall-09.bin",
      "sigma": 6.5,
      "average": 93.9,
      "band": "Tour pro",
      "visits_501": 5.611,
-     "bytes": 1385294
+     "bytes": 1385424
     }
    ]
   },
@@ -257,64 +337,89 @@
    "levels": [
     {
      "file": "wide-00.bin",
-     "sigma": 33.0,
-     "average": 27.5,
-     "band": "Pub",
-     "visits_501": 19.975,
-     "bytes": 1385294
+     "sigma": 80.0,
+     "average": 9.9,
+     "band": "Beginner",
+     "visits_501": 61.923,
+     "bytes": 1385424
     },
     {
      "file": "wide-01.bin",
+     "sigma": 60.0,
+     "average": 14.6,
+     "band": "Beginner",
+     "visits_501": 40.483,
+     "bytes": 1385424
+    },
+    {
+     "file": "wide-02.bin",
+     "sigma": 45.0,
+     "average": 20.3,
+     "band": "Pub",
+     "visits_501": 28.026,
+     "bytes": 1385424
+    },
+    {
+     "file": "wide-03.bin",
+     "sigma": 33.0,
+     "average": 27.5,
+     "band": "Pub",
+     "visits_501": 19.972,
+     "bytes": 1385424
+    },
+    {
+     "file": "wide-04.bin",
      "sigma": 23.0,
      "average": 36.8,
      "band": "Club",
      "visits_501": 14.43,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "wide-02.bin",
+     "file": "wide-05.bin",
      "sigma": 18.0,
      "average": 45.3,
      "band": "League",
      "visits_501": 11.628,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "wide-03.bin",
+     "file": "wide-06.bin",
      "sigma": 14.5,
      "average": 54.7,
      "band": "League",
      "visits_501": 9.582,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "wide-04.bin",
+     "file": "wide-07.bin",
      "sigma": 11.5,
      "average": 67.6,
      "band": "Super league",
      "visits_501": 7.757,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "wide-05.bin",
+     "file": "wide-08.bin",
      "sigma": 8.5,
      "average": 87.6,
      "band": "Tour pro",
      "visits_501": 6.04,
-     "bytes": 1385294
+     "bytes": 1385424
     },
     {
-     "file": "wide-06.bin",
+     "file": "wide-09.bin",
      "sigma": 6.5,
      "average": 105.4,
      "band": "World class",
      "visits_501": 5.049,
-     "bytes": 1385294
+     "bytes": 1385424
     }
    ]
   }
  ],
- "n_points": 9041,
+ "n_points": 9042,
+ "miss": 9041,
  "scores": [
   0,
   1,
@@ -391,7 +496,7 @@
    "name": "P",
    "dtype": "u2",
    "shape": [
-    9041,
+    9042,
     44
    ]
   },
@@ -399,7 +504,7 @@
    "name": "CO",
    "dtype": "u2",
    "shape": [
-    9041,
+    9042,
     21
    ]
   },
