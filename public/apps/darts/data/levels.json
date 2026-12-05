@@ -164,9 +164,9 @@
     {
      "file": "heavy-00.bin",
      "sigma": 80.0,
-     "average": 18.5,
+     "average": 18.0,
      "band": "Beginner",
-     "visits_501": 31.401,
+     "visits_501": 32.443,
      "bytes": 1385424
     },
     {
@@ -174,7 +174,7 @@
      "sigma": 60.0,
      "average": 23.3,
      "band": "Pub",
-     "visits_501": 24.189,
+     "visits_501": 24.21,
      "bytes": 1385424
     },
     {
