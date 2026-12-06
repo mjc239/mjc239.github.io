@@ -27,7 +27,7 @@ const next = siblings[i + 1];
 const windowed = s && siblings.length > 10;
 const shown = s ? siblings.filter((_, k) => !windowed || Math.abs(k - i) <= 2) : [];
 ---
-<Base title={post.title} description={post.excerpt} image={post.image} type="article" published={post.date}>
+<Base title={post.title} description={post.excerpt} image={post.image} type="article" published={post.date} serif>
   {post.entry.body?.includes('$') && [katexMain, katexMath].map((href) => (
     <link slot="head" rel="preload" as="font" type="font/woff2" href={href} crossorigin />
   ))}

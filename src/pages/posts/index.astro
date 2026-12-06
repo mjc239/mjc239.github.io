@@ -6,7 +6,7 @@ import { getPosts } from '../../lib/posts';
 const posts = await getPosts();
 const years = [...new Set(posts.map((p) => p.date.getUTCFullYear()))];
 ---
-<Base title="All posts" description="Every post, newest first.">
+<Base title="All posts" description="Every post, newest first." serif>
   <div class="container" style="max-width: 900px">
     <header class="page-head">
       <div class="kicker">{posts.length} posts</div>

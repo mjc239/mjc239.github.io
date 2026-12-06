@@ -48,7 +48,7 @@
 }
 
 /* Body text */
-.prose { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--text); font-optical-sizing: auto; }
+.prose { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--text); }
 @media (max-width: 640px) { .prose { font-size: 18px; } }
 .prose > * { margin-top: 0; margin-bottom: 1.2em; }
 .prose p { hanging-punctuation: first; }

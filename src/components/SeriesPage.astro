@@ -9,7 +9,7 @@ const { id, image, imageAlt = '' } = Astro.props;
 const series = SERIES.find((s) => s.id === id)!;
 const posts = await getSeriesPosts(id);
 ---
-<Base title={series.title} description={series.blurb} image={image}>
+<Base title={series.title} description={series.blurb} image={image} serif>
   <div class="container" style="max-width: 900px">
     <header class="page-head">
       <div class="kicker">Series · {posts.length} posts</div>
