@@ -27,8 +27,8 @@ you already have a Supabase account) and a Cloudflare Worker.
 ```bash
 cd _apps/elizabeth-line
 npm install
-npm run build          # writes ../../apps/elizabeth-line/app.js
-git add ../../apps/elizabeth-line/app.js && git commit
+npm run build          # writes ../../public/apps/elizabeth-line/app.js
+git add ../../public/apps/elizabeth-line/app.js && git commit
 ```
 
 To iterate locally:

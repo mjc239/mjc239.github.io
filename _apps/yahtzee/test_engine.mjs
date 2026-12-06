@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildEngine, CATEGORY_SHORT, YAHTZEE, CHANCE } from "./engine.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const binPath = path.join(here, "..", "..", "apps", "yahtzee", "values.bin");
+const binPath = path.join(here, "..", "..", "public", "apps", "yahtzee", "values.bin");
 const buf = fs.readFileSync(binPath);
 const values = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
 const engine = buildEngine(values);
@@ -102,7 +102,7 @@ console.log("== full greedy playthrough (follow recommendations) ==");
 
 console.log("== no-bonus mode (no extra Yahtzee bonus, no Joker rule) ==");
 {
-  const nbPath = path.join(here, "..", "..", "apps", "yahtzee", "values_nobonus_nojoker.bin");
+  const nbPath = path.join(here, "..", "..", "public", "apps", "yahtzee", "values_nobonus_nojoker.bin");
   const nbBuf = fs.readFileSync(nbPath);
   const nbValues = new Float32Array(nbBuf.buffer, nbBuf.byteOffset, nbBuf.byteLength / 4);
   const nb = buildEngine(nbValues, { extraYahtzeeBonus: 0, joker: false });

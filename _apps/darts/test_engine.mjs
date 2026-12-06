@@ -12,7 +12,7 @@ import {
 import { raceTables, raceWin, meanVisits, endValues, planVisit, playTheOpponent } from "./twoplayer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const data = join(here, "..", "..", "apps", "darts", "data");
+const data = join(here, "..", "..", "public", "apps", "darts", "data");
 const man = JSON.parse(readFileSync(join(data, "levels.json"), "utf8"));
 const pts = JSON.parse(readFileSync(join(data, "points.json"), "utf8"));
 const fixture = JSON.parse(readFileSync(join(here, "test_fixture.json"), "utf8"));

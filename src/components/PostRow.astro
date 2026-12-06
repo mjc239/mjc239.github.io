@@ -1,0 +1,17 @@
+---
+import type { Post } from '../lib/posts';
+import { formatDate } from '../lib/posts';
+interface Props { post: Post; label?: string; showSeries?: boolean }
+const { post, label, showSeries = false } = Astro.props;
+---
+<a class="row" href={post.url}>
+  {label ? <span class="part">{label}</span> : <span class="row-date">{formatDate(post.date, 'short')}</span>}
+  <span>
+    <span class="row-title">{post.title}</span>
+    {post.excerpt && <p class="row-text">{post.excerpt}</p>}
+    <span class="row-meta meta">
+      {label && `${formatDate(post.date, 'short')} · `}{post.minutes} min read
+      {showSeries && post.series && ` · ${post.series.series.title}`}
+    </span>
+  </span>
+</a>

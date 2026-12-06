@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Search" description="Search every post.">
+  <div class="container" style="max-width: 900px">
+    <header class="page-head">
+      <div class="kicker">Search</div>
+      <h1>Search posts</h1>
+    </header>
+    <div id="search"></div>
+    <noscript><p>Search needs JavaScript. Every post is also listed on the <a href="/posts/">posts page</a>.</p></noscript>
+  </div>
+  <link slot="head" href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline>
+    addEventListener('DOMContentLoaded', () => {
+      if (!window.PagefindUI) {
+        document.getElementById('search').textContent = 'The search index is built when the site is built, so it is not available in the dev server.';
+        return;
+      }
+      new PagefindUI({ element: '#search', showImages: false, resetStyles: false, autofocus: true });
+      const q = new URLSearchParams(location.search).get('q');
+      if (q) document.querySelector('#search input')?.dispatchEvent(new Event('input'));
+    });
+  </script>
+</Base>
+
+<style is:global>
+  #search {
+    --pagefind-ui-font: var(--sans);
+    --pagefind-ui-primary: var(--accent);
+    --pagefind-ui-text: var(--ink);
+    --pagefind-ui-border: var(--border-strong);
+    --pagefind-ui-tag: var(--surface);
+    --pagefind-ui-border-radius: 10px;
+    --pagefind-ui-scale: 0.95;
+  }
+  #search mark { background: var(--accent-bg); color: var(--accent-strong); }
+</style>

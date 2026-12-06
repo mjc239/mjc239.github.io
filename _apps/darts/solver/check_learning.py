@@ -149,7 +149,7 @@ def _solve_truth(name):
 
 def build(jobs):
     from darts.adaptive import ModelSet
-    man = json.load(open(os.path.join(SITE, "apps", "darts", "data", "levels.json")))
+    man = json.load(open(os.path.join(SITE, "public", "apps", "darts", "data", "levels.json")))
     grid = np.unique(np.round(np.r_[np.geomspace(5.0, 36.0, 20), 10.0, 16.0, 28.0], 3))
     with Pool(jobs) as pool:
         g = pool.map_async(_solve_grid, [(float(s), None) for s in grid] + [(float(s), 2.25) for s in grid], chunksize=1)

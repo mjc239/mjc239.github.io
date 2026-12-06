@@ -122,7 +122,7 @@ exports only those shapes, for trying things out.
 ```bash
 cd _apps/darts
 npm install
-npm run build       # writes ../../apps/darts/app.js
+npm run build       # writes ../../public/apps/darts/app.js
 npm run serve       # http://localhost:8000/apps/darts/
 ```
 

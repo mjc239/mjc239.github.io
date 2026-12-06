@@ -1,0 +1,14 @@
+---
+import type { Series } from '../config';
+import { getSeriesPosts } from '../lib/posts';
+interface Props { series: Series }
+const { series } = Astro.props;
+const posts = await getSeriesPosts(series.id);
+const years = [...new Set(posts.map((p) => p.date.getUTCFullYear()))];
+const span = years.length > 1 ? `${years[0]}–${years.at(-1)}` : `${years[0] ?? ''}`;
+---
+<a class="tile tile-outline" href={series.href}>
+  <div class="meta" style="margin-bottom: 8px">{posts.length} {posts.length === 1 ? 'post' : 'posts'} · {span}</div>
+  <div class="card-title" style="font-size: 17px; margin-bottom: 6px">{series.title}</div>
+  <p class="card-text">{series.blurb}</p>
+</a>

@@ -1,0 +1,123 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/post.css';
+import { render } from 'astro:content';
+import katexMain from 'katex/dist/fonts/KaTeX_Main-Regular.woff2?url';
+import katexMath from 'katex/dist/fonts/KaTeX_Math-Italic.woff2?url';
+import Base from '../layouts/Base.astro';
+import { getPosts, getSeriesPosts, formatDate, type Post } from '../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: Post };
+const { Content, headings } = await render(post.entry);
+const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const showToc = post.entry.data.toc && toc.length >= 3;
+
+// Series context, or plain chronological neighbours for standalone posts.
+const s = post.series;
+const siblings = s ? await getSeriesPosts(s.series.id) : (await getPosts()).slice().reverse();
+const i = siblings.findIndex((p) => p.slug === post.slug);
+const prev = siblings[i - 1];
+const next = siblings[i + 1];
+// Long series (Advent of Code) show a window around the current part.
+const windowed = s && siblings.length > 10;
+const shown = s ? siblings.filter((_, k) => !windowed || Math.abs(k - i) <= 2) : [];
+---
+<Base title={post.title} description={post.excerpt} image={post.image} type="article" published={post.date}>
+  {post.entry.body?.includes('$') && [katexMain, katexMath].map((href) => (
+    <link slot="head" rel="preload" as="font" type="font/woff2" href={href} crossorigin />
+  ))}
+  <div class="post-shell">
+    <article data-pagefind-body>
+      <div class="post-grid">
+        <header class="post-header">
+          {s && (
+            <div class="kicker">
+              <a href={s.series.href}>{s.series.title}</a> · Part {s.part} of {s.total}
+            </div>
+          )}
+          <h1 data-pagefind-meta="title">{post.title}</h1>
+          {post.entry.data.excerpt && <p class="standfirst">{post.entry.data.excerpt}</p>}
+          <div class="meta">
+            <time datetime={post.date.toISOString().slice(0, 10)}>{formatDate(post.date)}</time>
+            <span>{post.minutes} min read</span>
+            {post.tags.length > 0 && (
+              <span>{post.tags.map((t, k) => <>{k > 0 && ', '}<a href={`/tags/#${t.replace(/\s+/g, '-')}`}>#{t}</a></>)}</span>
+            )}
+          </div>
+        </header>
+
+        {showToc && (
+          <details class="toc-inline">
+            <summary>Contents</summary>
+            <nav class="toc" aria-label="Contents">
+              <ol>{toc.map((h) => <li class={`depth-${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+            </nav>
+          </details>
+        )}
+      </div>
+
+      <div class="prose post-grid">
+        <Content />
+      </div>
+
+      <div class="post-grid" data-pagefind-ignore>
+        <footer class="post-end">
+          {s && (
+            <section class="series-box" aria-labelledby="series-title">
+              <div class="meta">Part {s.part} of {s.total}</div>
+              <h2 id="series-title"><a href={s.series.href}>{s.series.title}</a></h2>
+              <ol>
+                {shown.map((p) => (
+                  <li value={p.series!.part} class={p.slug === post.slug ? 'current' : undefined}>
+                    {p.slug === post.slug ? p.title : <a href={p.url}>{p.title}</a>}
+                  </li>
+                ))}
+                {windowed && <li class="collapsed"><a class="more-link" href={s.series.href}>All {s.total} parts →</a></li>}
+              </ol>
+            </section>
+          )}
+          {(prev || next) && (
+            <nav class="pager" aria-label={s ? 'Series' : 'More posts'}>
+              {prev ? (
+                <a href={prev.url}><div class="meta">← {s ? `Part ${prev.series!.part}` : 'Older'}</div><div class="card-title">{prev.title}</div></a>
+              ) : <span></span>}
+              {next && (
+                <a class="next" href={next.url}><div class="meta">{s ? `Part ${next.series!.part}` : 'Newer'} →</div><div class="card-title">{next.title}</div></a>
+              )}
+            </nav>
+          )}
+        </footer>
+      </div>
+    </article>
+
+    {showToc && (
+      <aside class="toc-rail" data-pagefind-ignore>
+        <p class="toc-title">Contents</p>
+        <nav class="toc" aria-label="Contents">
+          <ol>{toc.map((h) => <li class={`depth-${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+        </nav>
+      </aside>
+    )}
+  </div>
+</Base>
+
+<script>
+  // Highlight the section being read in the contents rail.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc-rail a')];
+  if (links.length) {
+    const byId = new Map(links.map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+    const targets = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    const update = () => {
+      let current = targets[0];
+      for (const t of targets) if (t.getBoundingClientRect().top < 120) current = t;
+      links.forEach((a) => a.classList.toggle('active', byId.get(current?.id ?? '') === a));
+    };
+    addEventListener('scroll', update, { passive: true });
+    update();
+  }
+</script>

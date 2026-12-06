@@ -5,8 +5,8 @@
   "description": "Elizabeth line A-to-B direct departures board",
   "type": "module",
   "scripts": {
-    "build": "esbuild main.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --outfile=../../apps/elizabeth-line/app.js",
-    "watch": "esbuild main.jsx --bundle --jsx=automatic --define:process.env.NODE_ENV='\"development\"' --outfile=../../apps/elizabeth-line/app.js --watch",
+    "build": "esbuild main.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --outfile=../../public/apps/elizabeth-line/app.js",
+    "watch": "esbuild main.jsx --bundle --jsx=automatic --define:process.env.NODE_ENV='\"development\"' --outfile=../../public/apps/elizabeth-line/app.js --watch",
     "serve": "python3 -m http.server 8000 --directory ../.."
   },
   "dependencies": {

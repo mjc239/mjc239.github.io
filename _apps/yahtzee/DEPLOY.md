@@ -81,8 +81,8 @@ will be computed against the wrong values.
 ```bash
 cd _apps/yahtzee
 npm install
-npm run build           # writes ../../apps/yahtzee/app.js
-git add ../../apps/yahtzee/app.js && git commit
+npm run build           # writes ../../public/apps/yahtzee/app.js
+git add ../../public/apps/yahtzee/app.js && git commit
 ```
 
 Iterate locally:

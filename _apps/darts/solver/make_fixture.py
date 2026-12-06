@@ -17,7 +17,7 @@ import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "..", "..", "apps", "darts", "data")
+DATA = os.path.join(HERE, "..", "..", "..", "public", "apps", "darts", "data")
 OUT = os.path.join(HERE, "..", "test_fixture.json")
 
 STATES = [(501, 1, 501), (170, 1, 170), (61, 1, 61), (50, 1, 50), (40, 1, 40),

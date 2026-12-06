@@ -230,7 +230,7 @@ for mask, arr in Vtab.items():
             out[mask * 128 + up * 2 + el] = arr[up, el]
 
 here = os.path.dirname(os.path.abspath(__file__))
-dst = os.path.abspath(os.path.join(here, "..", "..", "..", "apps", "yahtzee", OUT_NAME))
+dst = os.path.abspath(os.path.join(here, "..", "..", "..", "public", "apps", "yahtzee", OUT_NAME))
 out.tofile(dst)
 print(f"variant {VARIANT}: V(initial) = {out[0]:.6f}")
 print(f"wrote {dst}  ({out.nbytes/1e6:.2f} MB, {out.size} float32)")

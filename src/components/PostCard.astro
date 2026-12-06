@@ -1,0 +1,16 @@
+---
+import type { Post } from '../lib/posts';
+import { formatDate } from '../lib/posts';
+interface Props { post: Post; text?: boolean }
+const { post, text = false } = Astro.props;
+---
+<a class="card" href={post.url}>
+  {post.image && (
+    <div class="card-media"><img src={post.image} alt="" loading="lazy" decoding="async" /></div>
+  )}
+  <div class="card-body">
+    <span class="meta">{formatDate(post.date, 'short')} · {post.minutes} min</span>
+    <span class="card-title">{post.title}</span>
+    {text && <p class="card-text">{post.excerpt}</p>}
+  </div>
+</a>

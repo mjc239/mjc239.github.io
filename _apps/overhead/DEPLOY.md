@@ -28,8 +28,8 @@ Same layout and tooling as the Elizabeth line app in `_apps/elizabeth-line/`.
 ```bash
 cd _apps/overhead
 npm install
-npm run build          # writes ../../apps/overhead/app.js
-git add ../../apps/overhead/app.js && git commit
+npm run build          # writes ../../public/apps/overhead/app.js
+git add ../../public/apps/overhead/app.js && git commit
 ```
 
 To iterate locally:
