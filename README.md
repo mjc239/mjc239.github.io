@@ -13,13 +13,15 @@ title: Does Alice need to watch Bob?
 excerpt: One sentence shown under the title and on cards.
 tags: [darts]          # 'darts' or 'advent' also put the post in that series
 toc: true              # contents list for long posts
-image: /assets/images/2026-12-two-player/the-race.png   # optional; defaults to the first figure
+image: /assets/images/2026-12-two-player/the-race.png   # optional card image; defaults to the first figure
+header:
+  image: assets/images/day10.png   # optional banner above the post
 published: true        # false keeps it off the site
 ---
 ```
 
 - Math: `$inline$` and `$$display$$` (on their own lines), rendered at build time with KaTeX.
-- Images: put them in `public/assets/images/` and link them as `/assets/images/...`.
+- Images: put them in `public/assets/images/` and link them as `/assets/images/...`. Banners and card images are resized to WebP at build time (`src/lib/images.ts`), so the originals can be any size.
 - A post dated in the future goes live at the first build on or after its date (the workflow rebuilds every morning).
 - Series, apps, links and the analytics code live in `src/config.ts`.
 

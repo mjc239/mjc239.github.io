@@ -6,6 +6,7 @@ import katexMain from 'katex/dist/fonts/KaTeX_Main-Regular.woff2?url';
 import katexMath from 'katex/dist/fonts/KaTeX_Math-Italic.woff2?url';
 import Base from '../layouts/Base.astro';
 import { getPosts, getSeriesPosts, formatDate, type Post } from '../lib/posts';
+import { SIZES, resizable, resizedSize, resizedUrl } from '../lib/images';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -25,6 +26,13 @@ const prev = siblings[i - 1];
 const next = siblings[i + 1];
 // Long series (Advent of Code) show a window around the current part.
 const windowed = s && siblings.length > 10;
+const banner = post.banner && (resizable(post.banner)
+  ? {
+      src: resizedUrl(post.banner, 'banner-small'),
+      srcset: `${resizedUrl(post.banner, 'banner-small')} ${SIZES['banner-small']}w, ${resizedUrl(post.banner, 'banner')} ${SIZES.banner}w`,
+      ...(await resizedSize(post.banner, 'banner')),
+    }
+  : { src: post.banner });
 const shown = s ? siblings.filter((_, k) => !windowed || Math.abs(k - i) <= 2) : [];
 ---
 <Base title={post.title} description={post.excerpt} image={post.image} type="article" published={post.date} serif>
@@ -50,6 +58,12 @@ const shown = s ? siblings.filter((_, k) => !windowed || Math.abs(k - i) <= 2) :
             )}
           </div>
         </header>
+
+        {banner && (
+          <figure class="post-banner">
+            <img src={banner.src} srcset={banner.srcset} sizes="(min-width: 1000px) 920px, 100vw" width={banner.width} height={banner.height} alt="" fetchpriority="high" decoding="async" />
+          </figure>
+        )}
 
         {showToc && (
           <details class="toc-inline">

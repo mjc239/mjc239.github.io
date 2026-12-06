@@ -4,6 +4,7 @@ import PostCard from '../components/PostCard.astro';
 import AppTile from '../components/AppTile.astro';
 import SeriesTile from '../components/SeriesTile.astro';
 import { getPosts, formatDate } from '../lib/posts';
+import { resizedUrl } from '../lib/images';
 import { APPS, SERIES, SITE } from '../config';
 
 const posts = await getPosts();
@@ -30,7 +31,7 @@ const recent = rest.slice(0, 4);
       </div>
       {latest && (
         <a class="card hero-card" href={latest.url}>
-          {latest.image && <div class="card-media"><img src={latest.image} alt="" /></div>}
+          {latest.image && <div class="card-media"><img src={resizedUrl(latest.image, 'card')} alt="" /></div>}
           <div class="card-body">
             <span class="meta">Latest · {formatDate(latest.date, 'short')} · {latest.minutes} min</span>
             <span class="card-title" style="font-size: 19px">{latest.title}</span>

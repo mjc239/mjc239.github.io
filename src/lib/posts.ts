@@ -9,6 +9,8 @@ export type Post = {
   date: Date;
   excerpt: string;
   image?: string;
+  /** The banner shown above the post, from the front matter's header.image. */
+  banner?: string;
   minutes: number;
   tags: string[];
   series?: { series: Series; part: number; total: number };
@@ -75,6 +77,7 @@ export async function getPosts(): Promise<Post[]> {
       date,
       excerpt: entry.data.excerpt ?? firstParagraph(body),
       image: absolute(entry.data.image ?? (genericTeaser ? firstImage(body) ?? teaser : teaser ?? firstImage(body))),
+      banner: absolute(entry.data.header?.image),
       minutes: Math.max(1, Math.round(plainText(body.replace(/\$\$[\s\S]*?\$\$/g, ' ').replace(/\$[^$\n]+\$/g, 'x')).split(' ').length / 200)),
       tags: entry.data.tags,
     };
