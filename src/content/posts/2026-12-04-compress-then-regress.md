@@ -205,7 +205,7 @@ $$
 |:--:|
 | The share of held-out values whose error is within $k$ predicted standard deviations. A calibrated Gaussian model follows the dashed line. |
 
-On the $48$ held-out throws, the processes' variance alone is overconfident: $84\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.1\%$ and $71\%$, and the median standardised error is $0.63$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; with $256$ design throws, it isn't. With fewer, it is: at $128$ throws, only $90$ to $92\%$ of held-out errors fall within two standard deviations, and that estimating the truncation by 5-fold cross-validation restores $94$ to $97\%$.
+On the $48$ held-out throws, the processes' variance alone is overconfident: $84\%$ of errors are within two standard deviations, against $95\%$ for a calibrated model, and $55\%$ within one, against $68\%$. With the truncation term added, these become $95.1\%$ and $71\%$, and the median standardised error is $0.63$, against an ideal of $0.67$. The truncation term is estimated in-sample, which could have made it optimistic; with $256$ design throws, it isn't. With fewer, it is: at $128$ throws, only $90$ to $92\%$ of held-out errors fall within two standard deviations, and estimating the truncation by 5-fold cross-validation restores $93$ to $97\%$.
 
 ## Judge it by its decisions
 
@@ -317,7 +317,7 @@ What have we learned about the surrogate?
 - Judged by its decisions, the surrogate is very accurate, losing $0.0001$ visits per aim, and its uncertainty is calibrated once the truncation error is included.
 - Its remaining error is split between truncation and regression, and more exact solves, rather than cleverer transforms of the values, are the best way to reduce it.
 
-The section above suggests that more data would help most, and the original design was fixed in advance. But the surrogate's own uncertainty shows where new solves would be most useful (the tight, elongated edge of the region), so it can be used to choose them. Growing the design in batches, each chosen to reduce the surrogate's integrated variance, needs about half as many solves for the same value accuracy, and ends $14\%$ better at $256$ throws ($0.0063$ against $0.0073$ visits rms). But the decision loss stays at $0.0001$ visits per aim whichever way the solves are chosen, and choosing them more carefully doesn't change that.
+The section above suggests that more data would help most, and the original design was fixed in advance. But the surrogate's own uncertainty shows where new solves would be most useful (the tight, elongated edge of the region), so it can be used to choose them. Growing the design in batches, each chosen to reduce the surrogate's integrated variance, needs about half as many solves for the same value accuracy, and ends $12\%$ better at $256$ throws ($0.0063$ against $0.0072$ visits rms). But the decision loss stays at $0.0001$ visits per aim whichever way the solves are chosen, and choosing them more carefully doesn't change that.
 
 There are also two directions I haven't tried yet:
 
