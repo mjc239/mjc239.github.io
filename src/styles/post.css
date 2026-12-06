@@ -22,6 +22,10 @@
 .post-header .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .post-header .meta a:hover { color: var(--accent); }
 
+/* The post's header image, a little wider than the text */
+.post-grid > .post-banner { grid-column: wide; margin: 0 0 40px; }
+.post-banner img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: contain; border-radius: 8px; }
+
 /* Contents */
 .toc { font-size: 14px; line-height: 1.4; }
 .toc ol { list-style: none; margin: 0; padding: 0; }
@@ -48,7 +52,7 @@
 }
 
 /* Body text */
-.prose { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--text); font-optical-sizing: auto; }
+.prose { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--text); }
 @media (max-width: 640px) { .prose { font-size: 18px; } }
 .prose > * { margin-top: 0; margin-bottom: 1.2em; }
 .prose p { hanging-punctuation: first; }

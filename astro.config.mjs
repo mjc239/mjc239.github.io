@@ -14,7 +14,7 @@ const oldPages = Object.fromEntries(
 export default defineConfig({
   site: 'https://mjc239.github.io',
   trailingSlash: 'always',
-  build: { format: 'directory' },
+  build: { format: 'directory', concurrency: 4 },
   redirects: { ...oldPages, '/year-archive/': '/posts/' },
   markdown: {
     processor: unified({
