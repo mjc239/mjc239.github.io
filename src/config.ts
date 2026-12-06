@@ -9,7 +9,7 @@ export const SITE = {
    * GoatCounter site code for privacy-friendly traffic stats, e.g. 'mjc239' for
    * https://mjc239.goatcounter.com. Leave empty to turn analytics off.
    */
-  goatcounter: '',
+  goatcounter: 'mjc239',
   links: {
     github: 'https://github.com/mjc239',
     linkedin: 'https://www.linkedin.com/in/michaeljcole1/',
