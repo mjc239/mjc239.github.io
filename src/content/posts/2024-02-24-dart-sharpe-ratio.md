@@ -217,7 +217,7 @@ One more time, let's look at the observed distributions of $\log{S_N}$ against t
 | Comparing the observed distribution of $\log{S_N}$ to the theoretical distribution from the central limit theorem. Each plot chooses a value of $\sigma$ for the throwing distribution, then throws $N$ darts such that the expected score after $N$ darts is $\approx 501$. |    
 
 
-This transformation provides a good fit, particularly for $\sigma>20$mm, resulting in a max CDF difference of less than 0.5%. 
+This transformation provides a good fit, particularly for $\sigma$ between $20$ and $80$mm, resulting in a max CDF difference of less than 0.5%. 
 
 #### Choosing $f(S_N)=S_N^k$
 
@@ -238,7 +238,7 @@ To see which transformations are best for different values of $\sigma$, we can f
 | Comparing the fit (as measured by the max difference between the empirical and theoretical limiting CDFs) for each of the transformed sums. |    
 
 
-This plot shows that for a large range of $\sigma$ (between $20$ and $80$mm), the $\log$ transformation provides the best fit. for $\sigma$ outside this range, a polynomial transformation performs better. Both the polynomial and $\log$ transformations perform better than the standard sum, across all values of $\sigma$.
+This plot shows that for a large range of $\sigma$ (between $20$ and $75$mm), the $\log$ transformation provides the best fit. for $\sigma$ outside this range, a polynomial transformation performs better. Both the polynomial and $\log$ transformations perform better than the standard sum, across all values of $\sigma$.
 
 #### Comparing PPFs
 

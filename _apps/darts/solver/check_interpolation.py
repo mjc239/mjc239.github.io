@@ -40,10 +40,13 @@ def neighbourhoods():
     """For each aiming point, itself and the grid points around it (3 x 3)."""
     pts = json.load(open(os.path.join(DATA, "points.json")))
     st, xs, ys = pts["stride_mm"], np.array(pts["x"]), np.array(pts["y"])
-    gx = np.round((xs - xs.min()) / st).astype(int)
-    gy = np.round((ys - ys.min()) / st).astype(int)
-    cell = {(a, b): i for i, (a, b) in enumerate(zip(gx, gy))}
-    return [[cell[(gx[i] + dx, gy[i] + dy)] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+    miss = pts.get("miss", -1)  # the throw-away action is off the grid: its own only neighbour
+    grid = np.arange(len(xs)) != miss
+    gx = np.round((xs - xs[grid].min()) / st).astype(int)
+    gy = np.round((ys - ys[grid].min()) / st).astype(int)
+    cell = {(a, b): i for i, (a, b) in enumerate(zip(gx, gy)) if i != miss}
+    return [[i] if i == miss else
+            [cell[(gx[i] + dx, gy[i] + dy)] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
              if (gx[i] + dx, gy[i] + dy) in cell] for i in range(len(xs))]
 
 

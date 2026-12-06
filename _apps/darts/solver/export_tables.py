@@ -20,6 +20,9 @@ board for any state, with no solving in the browser:
         V3low  float32[182 * 62]             dart 3, by [visit start, score]
         pol1, pol2tab, pol3tab, pol2low, pol3low   uint16, the solver's best aim
                                      (a point index) for the same states; 65535 = unused
+    The last "point" (levels.json's `miss`) is not on the grid: it is a dart
+    thrown well clear of the board, which scores zero for certain. A weak player
+    left on a small double with a big visit start uses it to avoid a bust.
     The value tables are positive (expected visits) with NaN for unused cells,
     and follow darts.mdp_3turn.ThreeDartMDP exactly.
 
@@ -55,16 +58,21 @@ SITE = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 BOARD_PIXELS = 512
 POINT_STRIDE = 4       # a 3.52 mm aiming grid
 MARGIN_MM = 20.0       # aiming points up to 20 mm outside the double ring, for every level
+MISS_XY = (182.0, -182.0)  # where the board draws the throw-away action: off the board, bottom right
 GAME_START = 501
 SCALE = 65535
 LAYOUT_NAMES = ["P", "CO", "V1", "V2tab", "V3tab", "V2low", "V3low",
                 "pol1", "pol2tab", "pol3tab", "pol2low", "pol3low"]
 
 # Throwing standard deviations (mm). Chosen so the three-dart averages run from
-# about 28 to about 109 in steps a player would notice.
-SIGMAS = [5.5, 6.5, 7.5, 8.5, 10.0, 11.5, 13.0, 14.5, 16.0, 18.0, 20.0, 23.0, 27.0, 33.0]
-# The other shapes get every other level, to keep the download size down.
-ALT_SIGMAS = [6.5, 8.5, 11.5, 14.5, 18.0, 23.0, 33.0]
+# about 10 to about 109 in steps a player would notice. The wide end is for
+# novices: measured beginners throw at about 60-65 mm (Tibshirani, Price and
+# Taylor's beginner, 64.6 mm; Nasu et al.'s eight novices, 63 +/- 14 mm), and
+# 80 mm is Kohler's weakest class, which Baird also used.
+SIGMAS = [5.5, 6.5, 7.5, 8.5, 10.0, 11.5, 13.0, 14.5, 16.0, 18.0, 20.0, 23.0, 27.0, 33.0,
+          40.0, 50.0, 65.0, 80.0]
+# The other shapes get about every other level, to keep the download size down.
+ALT_SIGMAS = [6.5, 8.5, 11.5, 14.5, 18.0, 23.0, 33.0, 45.0, 60.0, 80.0]
 NU = 2.25
 ELONGATION = 1.5  # ratio of the long axis's spread to the short one's
 
@@ -83,10 +91,10 @@ MODELS = [
 
 def band_name(avg):
     for lo, name in [(95, "World class"), (85, "Tour pro"), (70, "County"),
-                     (60, "Super league"), (45, "League"), (35, "Club")]:
+                     (60, "Super league"), (45, "League"), (35, "Club"), (20, "Pub")]:
         if avg >= lo:
             return name
-    return "Pub"
+    return "Beginner"
 
 
 def evaluate_darts(P, CP, S, m):
@@ -187,8 +195,13 @@ def check_orientation(model_id, tr, S, CP):
 def export_level(model, sigma, k, outdir, points_ref, darts_mod, rng):
     transition_arrays, ThreeDartMDP, matched_scale = darts_mod
     t0 = time.perf_counter()
+    # pad: a wide dart that leaves the board image is a miss, not one that wraps
+    # round to the far side. throw_away: one more action after the grid, a dart
+    # thrown well clear of the board, which scores zero for certain.
     tr = transition_arrays(BOARD_PIXELS, margin_mm=MARGIN_MM, point_stride=POINT_STRIDE,
+                           pad=True, throw_away=True,
                            **throw_kwargs(model["id"], sigma, matched_scale))
+    assert tr["throw_away"] == len(tr["points"]) == len(tr["probs"]) - 1
     if points_ref is not None:
         assert np.array_equal(tr["points"], points_ref), "aiming grid changed between levels"
     S0 = tr["allowed_scores"].astype(np.int64)
@@ -236,7 +249,7 @@ def export_level(model, sigma, k, outdir, points_ref, darts_mod, rng):
     print(f"  {model['id']:>5} sigma {sigma:5.1f} mm  avg {avg:6.1f}  visits {meta['visits_501']:6.3f}  "
           f"max |dQ| {worst_value:.1e}  best-aim gap {worst_best:.1e}  "
           f"{meta['bytes'] / 1e6:.2f} MB  {time.perf_counter() - t0:4.1f}s", flush=True)
-    shapes = dict(n_points=len(tr["points"]), scores=[int(x) for x in S],
+    shapes = dict(n_points=len(P), miss=int(tr["throw_away"]), scores=[int(x) for x in S],
                   checkout_scores=[int(x) for x in co_scores],
                   u2_indep=int(m.u2_indep), u3_indep=int(m.u3_indep),
                   layout=[dict(name=nm, dtype=str(arrays[nm].dtype.str[1:]),
@@ -280,12 +293,15 @@ def main():
     mmpp = mm_per_pixel(BOARD_PIXELS)
     c = BOARD_PIXELS // 2
     names = [aim_description(p, BOARD_PIXELS) for p in points]
+    names.append("MISS")  # the throw-away action, the last point
     vocab = sorted(set(names))
     pts = dict(stride_mm=round(POINT_STRIDE * mmpp, 4),
                # x to the right, y towards the 20, in mm from the centre of the bull
-               x=[round(float((p[1] - c) * mmpp), 2) for p in points],
-               y=[round(float((p[0] - c) * mmpp), 2) for p in points],
-               names=vocab, name=[vocab.index(n) for n in names])
+               x=[round(float((p[1] - c) * mmpp), 2) for p in points] + [MISS_XY[0]],
+               y=[round(float((p[0] - c) * mmpp), 2) for p in points] + [MISS_XY[1]],
+               names=vocab, name=[vocab.index(n) for n in names],
+               # not on the grid: the board draws it as a tile off the board
+               miss=len(points))
     with open(os.path.join(args.out, "points.json"), "w") as fh:
         json.dump(pts, fh, separators=(",", ":"))
     manifest = dict(game_start=GAME_START, board_pixels=BOARD_PIXELS, scale=SCALE,

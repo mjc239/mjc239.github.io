@@ -125,14 +125,19 @@ export function aimValuesPV(Lp, Lv, u, d, s) {
  */
 export function gridNeighbours(pts) {
   const st = pts.stride_mm;
+  const miss = pts.miss ?? -1; // the throw-away action is not on the grid: its only neighbour is itself
   let minX = Infinity, minY = Infinity;
-  for (let i = 0; i < pts.x.length; i++) { minX = Math.min(minX, pts.x[i]); minY = Math.min(minY, pts.y[i]); }
+  for (let i = 0; i < pts.x.length; i++) {
+    if (i !== miss) { minX = Math.min(minX, pts.x[i]); minY = Math.min(minY, pts.y[i]); }
+  }
   const gx = pts.x.map((x) => Math.round((x - minX) / st));
   const gy = pts.y.map((y) => Math.round((y - minY) / st));
   const cell = new Map();
-  gx.forEach((x, i) => cell.set(x * 100000 + gy[i], i));
+  gx.forEach((x, i) => { if (i !== miss) cell.set(x * 100000 + gy[i], i); });
   const out = new Int32Array(pts.x.length * 9).fill(-1);
+  if (miss >= 0) out[miss * 9] = miss;
   for (let i = 0; i < gx.length; i++) {
+    if (i === miss) continue;
     let k = 0;
     for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
       const j = cell.get((gx[i] + dx) * 100000 + gy[i] + dy);
@@ -253,6 +258,7 @@ export function targetScore(raw) {
   const outside = raw.startsWith("outside ");
   const name = outside ? raw.slice(8) : raw;
   if (name === "BULL") return { score: 50, finish: true, outside };
+  if (name === "MISS") return { score: 0, finish: false, outside };
   if (name === "25") return { score: 25, finish: false, outside };
   if (name[0] === "T") return { score: 3 * Number(name.slice(1)), finish: false, outside };
   if (name[0] === "D") return { score: 2 * Number(name.slice(1)), finish: true, outside };
