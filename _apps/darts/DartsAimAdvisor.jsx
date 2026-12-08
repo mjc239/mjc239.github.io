@@ -17,6 +17,9 @@ const PRESETS = [501, 170, 100, 61, 50, 40, 32, 2];
 const START_LEVEL_AVERAGE = 51; // open on a league player...
 const START_SCORE = 40; // ...requiring 40
 const STORE = "daa-learn-v1"; // this browser's darts, game and stated average (localStorage)
+const MATHS_STORE = "daa-maths-v1"; // "Show the maths": the blog series' units and notes (localStorage, or ?maths=1)
+const PRO_AVERAGE = 90; // the checkout chart marks where a player this good would throw the first dart elsewhere
+const PRO_FROM = 85; // ...unless the player is already about that good
 const LOAD_RATIO = 2.2; // learning fetches the levels within this factor in sigma of the belief
 
 // Visits worse than the best aim, at each colour stop (equally spaced in the key).
@@ -161,6 +164,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .tabs button { font: inherit; font-family: var(--display); font-size: 20px; font-weight: 600; padding: 6px 12px;
   border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); cursor: pointer; margin-bottom: -1px; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+@media (max-width: 599px) {
+  /* four tabs in two rows of two on a phone, rather than one row wrapping each name over three lines */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .tabs button { text-align: left; padding: 6px 4px; font-size: 19px; white-space: nowrap; }
+}
 .seg-words button { font-size: 17px; width: auto; padding: 0 12px; }
 .seg-words { flex-wrap: wrap; }
 .chart { grid-area: board; min-width: 0; display: grid; gap: 10px; align-content: start; }
@@ -210,7 +218,41 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .legs li:last-child { border-bottom: 0; }
 .range { margin: 0; color: var(--ink-2); font-size: 14px; }
 .danger { color: var(--accent); }
+.seg-words button { display: inline-flex; align-items: center; gap: 6px; }
+.shape-icon { width: 18px; height: 18px; flex: none; }
+.head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.maths { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer;
+  border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px 4px 6px; background: var(--panel); white-space: nowrap; }
+.maths input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: var(--hair); position: relative;
+  margin: 0; cursor: pointer; flex: none; }
+.maths input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--panel); box-shadow: 0 0 0 1px var(--hair); }
+.maths input:checked { background: var(--accent); }
+.maths input:checked::after { left: 14px; }
+@media (prefers-reduced-motion: no-preference) { .maths input::after { transition: left 120ms; } }
+.quick { display: none; }
+@media (max-width: 899px) {
+  .daa.has-quick { padding-bottom: 84px; }
+  .quick { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; padding: 10px max(16px, env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    background: var(--ink); color: var(--bg); border: 0; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+  .quick[hidden] { display: none; }
+  .quick .q-aim { display: grid; gap: 0; }
+  .quick .q-aim small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.75; }
+  .quick .q-aim b { font-family: var(--display); font-size: 24px; line-height: 1.05; }
+  .quick .q-side { text-align: right; font-size: 14px; opacity: 0.9; }
+}
+.foot details { display: grid; gap: 6px; }
+.foot summary { cursor: pointer; font-weight: 600; color: var(--ink); font-size: 14px; }
+.foot details[open] summary { margin-bottom: 6px; }
+.foot details > p + p { margin-top: 6px; }
+.chart-key { display: grid; gap: 4px; }
+.chart-key p { margin: 0; }
+.crow.diff { box-shadow: inset 3px 0 0 var(--accent); }
+.pro { font-weight: 400; color: var(--accent); font-size: 13px; }
 @media print {
+  .quick, .maths { display: none !important; }
   html:root:not(.print-x):not(.print-y) {
     --bg: #ffffff; --panel: #ffffff; --ink: #000000; --ink-2: #333333; --ink-3: #555555;
     --hair: #cccccc; --accent: #c8102e; color-scheme: light;
@@ -330,7 +372,59 @@ function levelBlend(levels, fam, br, nbr) {
   return blendLevels(A, B, w, nbr);
 }
 
-const points = (p) => `${(100 * p).toFixed(1)} pts`;
+// ------------------------------------------------- two audiences, one app
+// By default the app speaks darts; "Show the maths" brings back the blog
+// series' units (visits to two decimals, percentage points) and its notes.
+
+/** Initial "Show the maths": ?maths=1 or ?maths=0 in the link wins (and is remembered), then this browser's choice. */
+function readMaths() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("maths");
+    if (q === "1" || q === "0") {
+      try { window.localStorage.setItem(MATHS_STORE, q); } catch (e) { /* storage unavailable */ }
+      return q === "1";
+    }
+    return window.localStorage.getItem(MATHS_STORE) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Throw shapes in a darts player's words; the model's own names and notes come with the maths. */
+const SHAPE_WORDS = {
+  round: { name: "Even spread", blurb: "Your misses go in any direction, equally." },
+  heavy: { name: "Tight, odd wild one", blurb: "Most darts land close together, but now and then one flies well off. Measured on professionals' darts." },
+  tall: { name: "Up and down", blurb: "Your misses are mostly high and low: about 1.5 times more than side to side." },
+  wide: { name: "Side to side", blurb: "Your misses are mostly left and right: about 1.5 times more than up and down." },
+};
+const shapeName = (m, maths) => (maths || !SHAPE_WORDS[m.id] ? m.name : SHAPE_WORDS[m.id].name);
+const shapeBlurb = (m, maths) => (maths || !SHAPE_WORDS[m.id] ? m.blurb : SHAPE_WORDS[m.id].blurb);
+
+// A fixed handful of throws, drawn once from a round normal, for the little group pictures.
+const DOTS = [[0.3, -0.5], [-0.9, 0.2], [1.1, 0.6], [-0.2, 1.0], [0.6, -1.3], [-1.4, -0.7], [0.1, 0.1],
+  [1.6, -0.2], [-0.6, -1.5], [0.8, 1.4], [-1.2, 1.1], [0.4, 0.5], [-0.4, -0.2], [1.0, -0.8]];
+function ShapeIcon({ id }) {
+  const [sx, sy] = id === "tall" ? [1.9, 4.2] : id === "wide" ? [4.2, 1.9] : id === "heavy" ? [1.5, 1.5] : [3, 3];
+  const wild = id === "heavy" ? [[7.5, -5.5], [-6.5, 7]] : [];
+  return (
+    <svg className="shape-icon" viewBox="-10 -10 20 20" aria-hidden="true">
+      <circle r="9.4" fill="none" stroke="currentColor" strokeOpacity="0.25" />
+      {DOTS.map(([x, y], k) => <circle key={k} cx={x * sx} cy={y * sy} r="1.05" fill="currentColor" />)}
+      {wild.map(([x, y], k) => <circle key={`w${k}`} cx={x} cy={y} r="1.05" fill="currentColor" />)}
+    </svg>
+  );
+}
+
+/** What an aim costs in visits: two decimals with the maths, otherwise how often it costs a visit. */
+function costText(loss, maths) {
+  if (maths) return `+${visits(loss)} visits`;
+  if (loss < 0.005) return "as good";
+  if (loss < 0.5) return `+1 visit every ${Math.round(1 / loss)} legs`;
+  return `+${loss.toFixed(1)} visits`;
+}
+
+/** A loss in the chance of winning the leg: percentage points with the maths, otherwise "% to win". */
+const winLoss = (p, maths) => (maths ? `${(100 * p).toFixed(1)} pp` : `${(100 * p).toFixed(1)}% to win`);
 
 /** The best aim, and the best aim within each other named target, for a set of aim values. */
 function ranked(q, pts) {
@@ -463,6 +557,14 @@ export function App() {
   const [oppScore, setOppScore] = useState(OPP_START.opp);
   const [oppText, setOppText] = useState(String(OPP_START.opp));
   const [oppVisited, setOppVisited] = useState(false);
+  // two audiences: darts words by default, the blog series' units and notes with the maths
+  const [maths, setMaths] = useState(readMaths);
+  const toggleMaths = (on) => {
+    setMaths(on);
+    try { window.localStorage.setItem(MATHS_STORE, on ? "1" : "0"); } catch (e) { /* storage unavailable */ }
+  };
+  const boardRef = useRef(null);
+  const [boardSeen, setBoardSeen] = useState(false);
   const pending = useRef(new Set());
   const scheme = useColourScheme();
 
@@ -601,6 +703,24 @@ export function App() {
     }
     return rows;
   }, [L, view, pts]);
+
+  // ...and a tour pro's first darts, the same throw shape, to mark where yours differ
+  const proK = useMemo(() => {
+    if (!mLevels.length || avg >= PRO_FROM) return null;
+    let k = 0;
+    mLevels.forEach((l, j) => { if (Math.abs(l.average - PRO_AVERAGE) < Math.abs(mLevels[k].average - PRO_AVERAGE)) k = j; });
+    return k;
+  }, [mLevels, avg]);
+  useEffect(() => {
+    if (view === "chart" && proK != null) fetchLevel(proK);
+  }, [view, proK, fetchLevel]);
+  const proFirst = useMemo(() => {
+    const LP = proK != null ? levels[keyOf(proK)] : null;
+    if (!LP || view !== "chart" || !pts) return null;
+    const first = {};
+    for (let u = 170; u >= 2; u--) first[u] = shortName(checkoutRoute(LP, u, pts).route[0].raw);
+    return first;
+  }, [proK, levels, modelId, view, pts]);
 
   // grid lookup for the heat image and the pointer
   const grid = useMemo(() => {
@@ -746,6 +866,16 @@ export function App() {
     return `rgb(${rampColour(readRamp(), keyPosition(v)).join(",")})`;
   }, [cur, grid, scheme, winKey]);
 
+  // the best spot is the darkest on a light page and the brightest on a dark one
+  const better = useMemo(() => {
+    if (typeof document === "undefined") return "darker";
+    const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const ramp = readRamp();
+    return lum(ramp[0]) <= lum(ramp[ramp.length - 1]) ? "darker" : "brighter";
+    // man: the first render comes before the page's colours exist, as for the key below
+  }, [scheme, man]);
+  const Better = better[0].toUpperCase() + better.slice(1);
+
   const keyGradient = useMemo(() => {
     if (typeof document === "undefined") return "";
     const ramp = readRamp();
@@ -818,6 +948,15 @@ export function App() {
     }
   }, [man, score, dart, showStart, start]);
 
+  // on a phone the answer sits under the controls: a bar at the foot of the screen carries it until the board is in view
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") { setBoardSeen(false); return; }
+    const io = new IntersectionObserver(([e]) => setBoardSeen(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [view]);
+
   const focus = pinned ?? hover;
   const lvl = mLevels.length ? { average: avg, band: bandName(avg) } : null;
   const canPrint = typeof window !== "undefined" && window.self === window.top;
@@ -833,18 +972,41 @@ export function App() {
   const bestOut = result && L ? dartOutcome(L, result.best, score) : null;
   const focusOut = result && L && focus != null ? dartOutcome(L, focus, score) : null;
   const here = result && L ? visitsToFinish(L, score, dart, s) : null;
+  const visitsShown = (v) => (maths ? visits(v) : v.toFixed(1));
+
+  // the phone's answer bar: the best aim, and what it gives you
+  const quick = view === "board" && result && bestOut
+    ? { aim: prettyName(pts.names[pts.name[result.best]]),
+        side: bestOut.checkout > 0 ? `${pct(bestOut.checkout)} to check out now` : `${visitsShown(here)} visits to finish` }
+    : twoP && opp
+      ? { aim: prettyName(pts.names[pts.name[opp.shown.best]]), side: `${pct(opp.chance)} to win the leg` }
+      : null;
 
   return (
-    <main className="daa">
+    <main className={quick ? "daa has-quick" : "daa"}>
       <style>{CSS}</style>
       <header className="head">
-        <h1>Darts Aim Advisor</h1>
-        <p>
-          Where should you aim from here? Set your three-dart average and the score you require. The board shows
-          what each spot costs you in visits to finish, solved exactly for a player of your standard.
-        </p>
+        <div className="head-row">
+          <h1>Darts Aim Advisor</h1>
+          <label className="maths">
+            <input type="checkbox" role="switch" checked={maths} onChange={(e) => toggleMaths(e.target.checked)} />
+            Show the maths
+          </label>
+        </div>
+        {maths ? (
+          <p>
+            Where should you aim from here? Set your three-dart average and the score you require. The board shows
+            what each spot costs you in visits to finish, solved exactly for a player of your standard.
+          </p>
+        ) : (
+          <p>
+            Where should you aim from here? Set your three-dart average and the score you need, and the board shows
+            the best place to aim for a player of your standard: the {better} the spot, the better. Tap anywhere on the
+            board to see what aiming there costs you.
+          </p>
+        )}
         <div className="tabs" role="tablist" aria-label="View">
-          <button type="button" role="tab" aria-selected={view === "board"} onClick={() => setView("board")}>Board</button>
+          <button type="button" role="tab" aria-selected={view === "board"} onClick={() => setView("board")}>Where to aim</button>
           <button type="button" role="tab" aria-selected={view === "chart"} onClick={() => setView("chart")}>Checkout chart</button>
           <button type="button" role="tab" aria-selected={view === "learn"} onClick={() => setView("learn")}>Learn as you play</button>
           <button type="button" role="tab" aria-selected={twoP} onClick={openOpp}>Against an opponent</button>
@@ -875,14 +1037,14 @@ export function App() {
 
         {model && !learning && (
           <div>
-            <p className="label" id="shape-label">{twoP ? "Your throw shape" : "Throw shape"}</p>
+            <p className="label" id="shape-label">{maths ? (twoP ? "Your throw shape" : "Throw shape") : "How your darts miss"}</p>
             <div className="seg seg-words" role="group" aria-labelledby="shape-label">
               {man.models.map((x) => (
                 <button key={x.id} type="button" aria-pressed={x.id === modelId}
-                  onClick={() => switchModel(x.id)}>{x.name}</button>
+                  onClick={() => switchModel(x.id)}><ShapeIcon id={x.id} />{shapeName(x, maths)}</button>
               ))}
             </div>
-            <p className="hint">{model.blurb}</p>
+            <p className="hint">{shapeBlurb(model, maths)}</p>
           </div>
         )}
 
@@ -897,7 +1059,7 @@ export function App() {
             <div className="seg seg-words" role="group" aria-label="Opponent's throw shape">
               {man.models.map((x) => (
                 <button key={x.id} type="button" aria-pressed={x.id === oppModel.id}
-                  onClick={() => { setOppModelId(x.id); setPinned(null); }}>{x.name}</button>
+                  onClick={() => { setOppModelId(x.id); setPinned(null); }}><ShapeIcon id={x.id} />{shapeName(x, maths)}</button>
               ))}
             </div>
             <div className="require">
@@ -996,7 +1158,7 @@ export function App() {
               <div className="advice">
                 <span className="hint" style={{ margin: 0 }}>{pinned != null ? "You're aiming at" : "Aim at"}</span>
                 <b>{prettyName(pts.names[pts.name[pinned ?? learnResult.best]])}</b>
-                {pinned != null && <span className="hint" style={{ margin: 0 }}>(+{visits(learnResult.q[pinned] - learnResult.q[learnResult.best])} visits)</span>}
+                {pinned != null && <span className="hint" style={{ margin: 0 }}>({costText(learnResult.q[pinned] - learnResult.q[learnResult.best], maths)})</span>}
               </div>
             ) : <p className="hint">Loading your levels…</p>}
           </>}
@@ -1040,32 +1202,55 @@ export function App() {
             </div>
             {canPrint && <button type="button" className="printbtn noprint" onClick={() => window.print()}>Print</button>}
           </div>
-          <p className="hint">
-            <b>Route</b>: where to aim with each dart if it lands where you aim. <b>Finish</b>: your chance of checking
-            out this visit, following the advice even after a miss. * means aim just outside the double, so a miss
-            drops off the board instead of busting. Tap a score to see it on the board.
-          </p>
+          {maths ? (
+            <p className="hint">
+              <b>Route</b>: where to aim with each dart if it lands where you aim. <b>Finish</b>: your chance of checking
+              out this visit, following the advice even after a miss. * means aim just outside the double, so a miss
+              drops off the board instead of busting. Tap a score to see it on the board.
+            </p>
+          ) : (
+            <div className="hint chart-key">
+              <p>
+                Read each row one dart at a time, as if each dart lands where you aim. T is a treble, D a double.
+                <b> Set up</b> means you can't finish this visit, so the route leaves you a good score for the next one.
+                * means aim just outside the double: a miss falls off the board instead of busting you.
+              </p>
+              <p>The percentage is your chance of checking out this visit. Tap a score to see it on the board.</p>
+            </div>
+          )}
+          {proFirst && (
+            <p className="hint noprint">
+              <b className="pro">Red</b> marks a score where a tour pro (a {PRO_AVERAGE} average) would throw the first
+              dart somewhere else. Most printed charts are written for players like that.
+            </p>
+          )}
           {!chart ? <p className="hint">Loading…</p> : (
             <ol className="chart-list">
-              {chart.map((r) => (
+              {chart.map((r) => {
+                const pro = proFirst && proFirst[r.score];
+                const differs = pro && r.route.length && pro !== shortName(r.route[0].raw);
+                return (
                 <li key={r.score}>
-                  <button type="button" className="crow" onClick={() => { setScoreBoth(r.score); setDartBoth(1); setView("board"); }}>
+                  <button type="button" className={differs ? "crow diff" : "crow"}
+                    onClick={() => { setScoreBoth(r.score); setDartBoth(1); setView("board"); }}>
                     <span className="cs">{r.score}</span>
                     <span className="cr">
                       {r.route.map((t, k) => <span key={k} className="tok">{shortName(t.raw)}{t.outside ? "*" : ""}</span>)}
                       {!r.finishes && <span className="setup">set up</span>}
+                      {differs && <span className="pro">pro: {pro}</span>}
                     </span>
                     <span className="cp">{r.chance > 0 ? pct(r.chance) : "–"}</span>
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
         </section>
       )}
 
       {(view === "board" || learning || twoP) && <>
-      <section className="board" aria-label="Dartboard heat map">
+      <section className="board" aria-label="Dartboard heat map" ref={boardRef}>
         <div className="svgwrap">
           <svg ref={svgRef} viewBox="-200 -200 400 400" role="img"
             aria-label={cur ? `Best aim: ${prettyName(pts.names[pts.name[cur.best]])}` : "Dartboard"}
@@ -1090,15 +1275,22 @@ export function App() {
         <div className="key" aria-hidden="true">
           <div className="bar" style={{ background: keyGradient }} />
           <div className="ticks">{STOPS.map((v, k) => {
+            if (!maths) return <span key={k}>{["Best", "", "Close", "", "Worse", "", "Poor"][k]}</span>;
             const t = winKey ? Math.round(v * WIN_TO_KEY * 10) / 10 : v;
             return <span key={k}>{k === 0 ? "Best" : k === STOPS.length - 1 ? `${t}+` : t}</span>;
           })}</div>
           <div className="cap">
-            {learning
-              ? "Visits worse than the best aim, for the player your darts so far suggest. Tap where you aimed if it wasn't the advice."
-              : winKey
-                ? "Chance of winning the leg lost against the best aim, in percentage points. Hover or tap the board to price any spot."
-                : "Visits worse than the best aim. Hover or tap the board to price any spot."}
+            {maths
+              ? (learning
+                ? "Visits worse than the best aim, for the player your darts so far suggest. Tap where you aimed if it wasn't the advice."
+                : winKey
+                  ? "Chance of winning the leg lost against the best aim, in percentage points. Hover or tap the board to price any spot."
+                  : "Visits worse than the best aim. Hover or tap the board to price any spot.")
+              : (learning
+                ? `${Better} is better, for the player your darts so far suggest. Aimed somewhere else? Tap that spot before entering the dart.`
+                : winKey
+                  ? `${Better} is better: other spots lower your chance of winning the leg. Tap any spot to see by how much.`
+                  : `${Better} is better: the ring marks the best aim. Tap any spot to see what aiming there costs.`)}
           </div>
         </div>
       </section>
@@ -1123,7 +1315,9 @@ export function App() {
             {opp.vsOpp && pts.name[result.best] !== pts.name[opp.shown.best] && (
               <p className="range">
                 Ignoring them, you'd aim at {prettyName(pts.names[pts.name[result.best]])}: that costs you{" "}
-                {points(opp.win[opp.shown.best] - opp.win[result.best])} of your chance.
+                {maths
+                  ? `${(100 * (opp.win[opp.shown.best] - opp.win[result.best])).toFixed(1)} percentage points of your chance.`
+                  : `${(100 * (opp.win[opp.shown.best] - opp.win[result.best])).toFixed(1)}% of your chance of winning the leg.`}
               </p>
             )}
           </div>
@@ -1134,7 +1328,7 @@ export function App() {
             <h2>{prettyName(pts.names[pts.name[focus]])}</h2>
             <dl className="stats">
               <div className="stat"><dt>Your chance</dt><dd>{pct(opp.win[focus])}</dd></div>
-              <div className="stat"><dt>Costs you</dt><dd>{opp.vsOpp ? points(opp.win[opp.shown.best] - opp.win[focus]) : `+${visits(opp.shown.q[focus] - opp.shown.q[opp.shown.best])}`}</dd></div>
+              <div className="stat"><dt>Costs you</dt><dd>{opp.vsOpp ? winLoss(opp.win[opp.shown.best] - opp.win[focus], maths) : costText(opp.shown.q[focus] - opp.shown.q[opp.shown.best], maths)}</dd></div>
               <div className="stat"><dt>Check out now</dt><dd>{pct(dartOutcome(L, focus, score).checkout)}</dd></div>
             </dl>
             {pinned != null && <button type="button" className="linkish" onClick={() => setPinned(null)}>Clear</button>}
@@ -1145,7 +1339,7 @@ export function App() {
             <p className="label">Next best targets</p>
             <ul className="alts">
               {opp.shown.alts.map((a) => (
-                <li key={a.name}><span>{a.name}</span><span>{opp.vsOpp ? `−${points(a.loss)}` : `+${visits(a.loss)} visits`}</span></li>
+                <li key={a.name}><span>{a.name}</span><span>{opp.vsOpp ? `−${winLoss(a.loss, maths)}` : costText(a.loss, maths)}</span></li>
               ))}
             </ul>
           </div>
@@ -1159,7 +1353,7 @@ export function App() {
             <p className="label" style={{ margin: 0 }}>Best aim</p>
             <h2>{prettyName(pts.names[pts.name[result.best]])}</h2>
             <dl className="stats">
-              <div className="stat"><dt>Visits left</dt><dd>{visits(here)}</dd></div>
+              <div className="stat"><dt>{maths ? "Visits left" : "Visits to finish"}</dt><dd>{visitsShown(here)}</dd></div>
               <div className="stat"><dt>Check out now</dt><dd>{pct(bestOut.checkout)}</dd></div>
               <div className="stat"><dt>Bust</dt><dd>{pct(bestOut.bust)}</dd></div>
             </dl>
@@ -1171,7 +1365,7 @@ export function App() {
             <p className="label" style={{ margin: 0 }}>{pinned != null ? "Your aim" : "Pointing at"}</p>
             <h2>{prettyName(pts.names[pts.name[focus]])}</h2>
             <dl className="stats">
-              <div className="stat"><dt>Costs you</dt><dd>+{visits(result.q[focus] - result.q[result.best])}</dd></div>
+              <div className="stat"><dt>Costs you</dt><dd>{maths ? `+${visits(result.q[focus] - result.q[result.best])}` : costText(result.q[focus] - result.q[result.best], false)}</dd></div>
               <div className="stat"><dt>Check out now</dt><dd>{pct(focusOut.checkout)}</dd></div>
               <div className="stat"><dt>Bust</dt><dd>{pct(focusOut.bust)}</dd></div>
             </dl>
@@ -1183,7 +1377,7 @@ export function App() {
             <p className="label">Next best targets</p>
             <ul className="alts">
               {result.alts.map((a) => (
-                <li key={a.name}><span>{a.name}</span><span>+{visits(a.loss)} visits</span></li>
+                <li key={a.name}><span>{a.name}</span><span>{costText(a.loss, maths)}</span></li>
               ))}
             </ul>
           </div>
@@ -1196,7 +1390,7 @@ export function App() {
             <p className="label" style={{ margin: 0 }}>Best aim</p>
             <h2>{prettyName(pts.names[pts.name[learnResult.best]])}</h2>
             <dl className="stats">
-              <div className="stat"><dt>Visits left</dt><dd>{visits(learnResult.q[learnResult.best])}</dd></div>
+              <div className="stat"><dt>{maths ? "Visits left" : "Visits to finish"}</dt><dd>{visitsShown(learnResult.q[learnResult.best])}</dd></div>
               <div className="stat"><dt>Check out now</dt><dd>{pct(learnOut.checkout)}</dd></div>
               <div className="stat"><dt>Bust</dt><dd>{pct(learnOut.bust)}</dd></div>
             </dl>
@@ -1252,32 +1446,48 @@ export function App() {
       </>}
 
       <footer className="foot">
+        <details key={maths ? "maths" : "plain"} open={maths}>
+          <summary>How it works</summary>
+          <p>
+            The app works out where to aim by solving the whole leg exactly, for a player of your standard: every
+            score, every dart in the visit, and where the visit started, since a bust sends you back there. Your
+            average sets how widely your darts spread, and the advice is whatever finishes the leg in the fewest
+            visits on average. Against an opponent, near the finish or when you're behind, it plays to win the leg instead.
+          </p>
+          <p>
+            Solved exactly as a Markov decision process over every score, dart and visit start, minimising the
+            number of visits to finish, at 48 standards across four throw shapes, each unbiased (no pull to one
+            side). An average between two solved standards blends the two nearest, which agrees with an exact
+            solve to within about a thousandth of a visit per aim on average. The weakest standards are set by
+            measured beginners, who throw with a spread of about 6 cm. Besides every spot on the board, any dart can
+            be thrown well wide for a certain miss (the MISS tile). A weak player left on a small double sometimes
+            should do this: a bust would send them back to where the visit started.
+          </p>
+          <p>
+            Learn as you play keeps a belief over the solved standards (round and heavy-tailed throws, with blends
+            between neighbouring standards), updates it from every dart you enter, and aims where the expected visits
+            averaged over that belief are lowest. On simulated players it matched an exact research grid, and it
+            allows for the odd mistyped dart.
+          </p>
+          <p>
+            Against an opponent treats the leg as a race: each player's chance of needing each number of visits comes
+            from their own solved strategy, and you win if you need no more than they do. With {RACE_BELOW} or less left
+            at the start of your visit, or when the race says you're behind, the whole visit is planned to maximise that
+            chance; otherwise the advice is the usual fewest visits. Against the exact two-player game this recovered
+            over 90% of what ignoring the opponent costs. See <a href={OPP_POST}>Does Alice need to watch Bob?</a>
+          </p>
+        </details>
         <p>
-          Solved exactly as a Markov decision process over every score, dart and visit start, minimising the
-          number of visits to finish, at 48 standards across four throw shapes, each unbiased (no pull to one
-          side). An average between two solved standards blends the two nearest, which agrees with an exact
-          solve to within about a thousandth of a visit per aim on average. The weakest standards are set by
-          measured beginners, who throw with a spread of about 6 cm. Besides every spot on the board, any dart can
-          be thrown well wide for a certain miss (the MISS tile). A weak player left on a small double sometimes
-          should do this: a bust would send them back to where the visit started.
-        </p>
-        <p>
-          Learn as you play keeps a belief over the solved standards (round and heavy-tailed throws, with blends
-          between neighbouring standards), updates it from every dart you enter, and aims where the expected visits
-          averaged over that belief are lowest. On simulated players it matched an exact research grid, and it
-          allows for the odd mistyped dart.
-        </p>
-        <p>
-          Against an opponent treats the leg as a race: each player's chance of needing each number of visits comes
-          from their own solved strategy, and you win if you need no more than they do. With {RACE_BELOW} or less left
-          at the start of your visit, or when the race says you're behind, the whole visit is planned to maximise that
-          chance; otherwise the advice is the usual fewest visits. Against the exact two-player game this recovered
-          over 90% of what ignoring the opponent costs. See <a href={OPP_POST}>Does Alice need to watch Bob?</a>
-        </p>
-        <p>
-          The method is explained in <a href={BLOG_POST}>Count visits, not darts</a>.
+          The maths behind it is in a blog series, starting with <a href={BLOG_POST}>Count visits, not darts</a>.
         </p>
       </footer>
+      {quick && (
+        <button type="button" className="quick noprint" hidden={boardSeen}
+          onClick={() => boardRef.current && boardRef.current.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          <span className="q-aim"><small>Aim at</small><b>{quick.aim}</b></span>
+          <span className="q-side">{quick.side}<br />See the board ↓</span>
+        </button>
+      )}
     </main>
   );
 }
