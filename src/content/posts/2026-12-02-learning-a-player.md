@@ -15,7 +15,7 @@ The previous posts in this series have assumed that we know exactly how Alice th
 
 Of course, in practice a player does not know their $\sigma$. They may have a rough idea of their three-dart average, and will happily tell you it's better than it is. So how can we use Alice's estimate of her ability, together with observations of her throws, to decide where she should aim? Which parts of this process have the greatest effect on the recommendations?
 
-The [Darts Aim Advisor](/apps/darts/) now includes a new **Learn as you play** tab. As you enter each dart, the recommendations adapt to the throwing distribution inferred from your results. In this post, I want to explain how these recommendations are made, and the experiments used to choose between the possible approaches.
+The [Darts Aim Advisor](/apps/darts/?maths=1) now includes a new **Learn as you play** tab. As you enter each dart, the recommendations adapt to the throwing distribution inferred from your results. In this post, I want to explain how these recommendations are made, and the experiments used to choose between the possible approaches.
 
 ## Learning from darts
 
