@@ -5,7 +5,7 @@ header:
   image: assets/images/darts_frontpage.jpg
   teaser: assets/images/darts_frontpage.jpg
 toc: true
-published: false
+published: true
 tags:
 - darts
 ---
