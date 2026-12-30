@@ -38,7 +38,8 @@ There is one screen, with no tabs:
 - **A leg against an opponent** happens when the sentence has one. Their visit is
   entered as one total, or the app throws it for them from their level's visit
   distribution. The race needs one player, not a belief, so it uses the likeliest
-  standard and shape at the start of each visit: `OPPONENT_CHECK.md` prices that.
+  standard and shape at the start of each visit. That costs about 0.1 points of win
+  chance a leg once 30 darts are in (`OPPONENT_CHECK.md`).
 - **My checkout chart**: 170 down to 2, with the route (where to aim with each dart if
   it lands where you aim), the real chance of finishing this visit, a * for aiming
   just outside a double, and a tour pro's first dart where it differs. It has a Print
