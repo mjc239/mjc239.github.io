@@ -4,14 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Darts Aim Advisor</title>
-  <meta name="description" content="Where should you aim? Set your three-dart average and the score you require, and see what every spot on the board costs you in visits.">
+  <meta name="description" content="Where should you aim? Say what you average and what you need, and see the best place on the board for a player of your standard.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%23111417%22/><circle cx=%2250%22 cy=%2250%22 r=%2230%22 fill=%22none%22 stroke=%22%23c8102e%22 stroke-width=%228%22/><circle cx=%2250%22 cy=%2250%22 r=%229%22 fill=%22%23c8102e%22/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#16191d;--soft:#59626c;--hair:#d9dcd8;--panel:#f1f2ee;--red:#c8102e;--on:#fff;--line:#16191d6b;--halo:#fffd;--h0:#0e3d7e;--h1:#1757ac;--h2:#2370cd;--h3:#338ced;--h4:#84b9f3;--h5:#cce3fd;--h6:#f3f7fc}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111417;--ink:#eef1f3;--soft:#a9b2bb;--hair:#333a41;--panel:#1c2126;--red:#ff4d5e;--on:#111417;--line:#eef1f373;--halo:#111417d9;--h0:#e3effd;--h1:#b6d5f8;--h2:#84b9f3;--h3:#519ced;--h4:#1f63b8;--h5:#1a3556;--h6:#1c2229}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}body.held{overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--h3);outline-offset:2px}
+header{background:var(--ink);color:var(--bg);padding:6px max(16px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left))}header h1{font:600 15px/20px Barlow,sans-serif;margin:0}
+#main{padding:14px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px}#main>*{flex:none}
+#say{font:600 27px/1.32 "Barlow Condensed","Arial Narrow",sans-serif;margin:0;text-wrap:pretty}
+#say p{margin:0}.w{font-weight:700;color:var(--red);background:none;border:0;border-bottom:3px solid var(--red);border-radius:0;padding:0 2px;height:38px;line-height:1.1;text-align:center;font-family:inherit;font-size:inherit}
+input.w{width:1.75em}select.w{appearance:none;text-align-last:center;field-sizing:content}select.w option{color:#16191d;background:#fff}
+.quiet{border:0;background:none;padding:8px 0;min-height:40px;color:var(--soft);font:500 15px/1.3 Barlow,sans-serif;text-decoration:underline;text-underline-offset:3px}
+#tip h2{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0}#tip p{margin:3px 0 0;font-size:17px}#tip small{font-size:15px;color:var(--soft)}
+#tip{min-height:66px}#tip.mine h2{font-size:30px}.warn{color:var(--red)}
+#board{display:block;width:100%;max-width:min(100%,45vh);max-width:min(100%,45svh);margin-inline:auto;touch-action:manipulation;cursor:crosshair}
+#key{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;color:var(--soft);margin:0}#key i{width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--h0),var(--h1),var(--h2),var(--h3),var(--h4),var(--h5),var(--h6))}
+#go{display:grid;grid-template-columns:1fr 1fr;gap:8px}#go button{min-height:50px;border-radius:10px;font-weight:600;border:1px solid var(--hair);background:var(--panel)}#go .main{background:var(--red);color:var(--on);border-color:var(--red)}
+#links{display:flex;justify-content:center;gap:24px}#card .row:first-child{flex-wrap:nowrap}
+.score{display:flex;align-items:end;justify-content:space-between;gap:12px}.score b{font:700 76px/.82 "Barlow Condensed",sans-serif}.score span{display:block;font:500 15px Barlow,sans-serif;color:var(--soft);margin-bottom:8px}
+.score.two b{font-size:64px}.score .off{opacity:.45}.score.two>div:last-child{text-align:right}.score.two .dartsin i{min-width:34px;padding:0 3px;font-size:17px}.dim #board{opacity:.3}
+#total{display:flex;gap:6px;margin:0 0 8px}#total input{flex:1;min-height:50px;border-radius:10px;border:1px solid var(--hair);background:none;padding:0 12px;font-size:18px}#total button{min-height:50px;padding:0 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600}.wide{width:100%;min-height:50px;margin-top:6px;border-radius:10px;border:0;background:var(--red);color:var(--on);font-weight:600}
+#you{display:grid;grid-template-columns:minmax(0,190px) 1fr;gap:16px;align-items:center;margin:12px 0}#you svg{width:100%}#you p{margin:0;font-size:17px}#card h3+p{margin-top:0}#card ul{padding-left:20px;margin:8px 0}#card a{color:inherit}
+.dartsin{display:flex;gap:6px}.dartsin i{font:600 20px/40px "Barlow Condensed",sans-serif;min-width:46px;padding:0 6px;text-align:center;border-radius:8px;border:1px dashed var(--hair);height:42px}.dartsin i.in{background:var(--panel);border-style:solid}
+#hits p{margin:0 0 6px;font-size:15px;color:var(--soft)}.beds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.beds button,.pad button{min-height:50px;border-radius:10px;border:1px solid var(--hair);background:var(--panel);font:600 21px "Barlow Condensed",sans-serif}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+#sheet{position:fixed;z-index:5;inset:0;background:#0009;display:flex;align-items:end;justify-content:center}
+#card{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain}#card.tall{height:100%;max-height:100%;border-radius:0}
+#card h2{font:700 28px/1.1 "Barlow Condensed",sans-serif;margin:0}#card h3{font-size:17px;margin:20px 0 8px}#card p{margin:8px 0}
+.close{border:0;background:var(--panel);border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}.done{width:100%;margin-top:18px;min-height:50px;border:0;border-radius:10px;background:var(--red);color:var(--on);font-weight:600}
+.big{font:700 60px/1 "Barlow Condensed",sans-serif}.big small{font-size:24px;font-weight:600;color:var(--soft);margin-left:8px}input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.shapes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shapes button{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border-radius:12px;border:2px solid var(--hair);background:none;line-height:1.2;font-weight:500}.shapes button[aria-pressed=true]{border-color:var(--red)}.shapes svg{width:54px}
+.seg{display:flex;gap:6px;margin:10px 0}.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--hair);background:none;font-weight:600}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#chart{list-style:none;padding:0;margin:12px 0;columns:3 250px;column-gap:28px}#chart button{width:100%;display:grid;grid-template-columns:44px 1fr auto;gap:8px;min-height:40px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--hair);background:none;padding:2px 4px;break-inside:avoid}#chart b{font:700 22px "Barlow Condensed",sans-serif}#chart em{font-style:normal;color:var(--soft);font-size:15px}
+dl{display:grid;gap:12px;margin:12px 0}dt{font-weight:600}dd{margin:0;color:var(--soft)}
+@media screen and (min-width:820px){#main{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);grid-template-rows:repeat(5,auto) 1fr;gap:16px 56px;padding:32px 40px;max-width:1240px;margin:auto}#say{font-size:38px;line-height:1.35}.w{height:52px}#say,#tip,#hits,#go,#links{grid-column:1}#tip h2{font-size:56px}#pic{grid-column:2;grid-row:1/-1;align-self:start}#board{max-width:min(100%,calc(100vh - 150px))}#links{justify-content:start}
+#sheet{align-items:center}#card{width:520px;border-radius:18px;padding:26px}#card.tall{width:min(100%,1100px);height:92%;border-radius:18px}}
+#key button{border:0;background:none;padding:2px 0;color:inherit;text-decoration:underline;text-underline-offset:3px}
+#near{list-style:none;padding:0;margin:14px 0 0}#near button{width:100%;min-height:48px;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--hair);background:none;padding:4px}#near b{font:600 21px "Barlow Condensed",sans-serif}#near span{color:var(--soft);font-size:15px;text-align:right}
+#chart i{font-style:normal;color:var(--red);font-size:15px;white-space:nowrap}.acts{display:flex;gap:8px;flex:none}.close{flex:none}.score b{white-space:nowrap}
+@media print{:root:root{color-scheme:light;--bg:#fff;--ink:#16191d;--soft:#59626c;--hair:#d9dcd8;--panel:#f1f2ee;--red:#c8102e;--on:#fff;--line:#16191d6b;--halo:#fffd;--h0:#0e3d7e;--h1:#1757ac;--h2:#2370cd;--h3:#338ced;--h4:#84b9f3;--h5:#cce3fd;--h6:#f3f7fc}body.held{overflow:visible}header,#main,.acts,.noprint{display:none!important}#sheet{position:static;display:block;background:none}#card,#card.tall{position:static;width:auto;height:auto;max-height:none;overflow:visible;padding:0;border-radius:0}#chart{columns:3;column-gap:20px;font-size:11px;line-height:1.05;margin:6px 0}#card p{font-size:12px;margin:3px 0}#card h2{font-size:20px}#chart button{min-height:0;padding:0 2px;line-height:1.05;grid-template-columns:32px 1fr auto}#chart b{font-size:13px;line-height:1.05}#chart i,#chart em{font-size:10px}}
+</style>
 </head>
 <body>
-  <div id="root"></div>
-  <script src="app.js"></script>
+<header><h1>Darts Aim Advisor</h1></header>
+<main id="main">
+<section id="say" aria-label="Your situation"></section>
+<section id="tip" aria-live="polite"><h2>Loading…</h2><p>Fetching the board for your average.</p></section>
+<section id="hits" hidden></section>
+<div id="pic"><svg id="board" viewBox="-190 -190 380 380" role="img" aria-label="Dartboard heat map"></svg><p id="key"></p></div>
+<div id="go"></div><div id="links"><button class="quiet" id="opp">Add an opponent</button><button class="quiet" id="why">How does this work?</button></div>
+</main><div id="sheet" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<noscript><p style="padding:16px">The Aim Advisor needs JavaScript to work out where to aim.</p></noscript>
+<script src="app.js"></script>
 </body>
 </html>

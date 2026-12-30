@@ -67,7 +67,7 @@ export const APPS: App[] = [
     href: '/apps/darts/',
     kind: 'solver',
     blurb:
-      'Where to aim from any score in 501. Set your three-dart average and see what every spot on the board costs you, with a checkout chart, a learn-as-you-play mode and an opponent mode.',
+      'Where to aim from any score in 501. Say what you average and what you need, and see the best spot on the board. Play a leg, alone or against an opponent, and it learns your standard as you go.',
   },
   {
     name: 'Yahtzee Advisor',
