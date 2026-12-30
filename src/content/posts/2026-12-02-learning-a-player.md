@@ -15,7 +15,7 @@ The previous posts in this series have assumed that we know exactly how Alice th
 
 Of course, in practice a player does not know their $\sigma$. They may have a rough idea of their three-dart average, and will happily tell you it's better than it is. So how can we use Alice's estimate of her ability, together with observations of her throws, to decide where she should aim? Which parts of this process have the greatest effect on the recommendations?
 
-The [Darts Aim Advisor](/apps/darts/?maths=1) now includes a new **Learn as you play** tab. As you enter each dart, the recommendations adapt to the throwing distribution inferred from your results. In this post, I want to explain how these recommendations are made, and the experiments used to choose between the possible approaches.
+The [Darts Aim Advisor](/apps/darts/) can now learn as you play: choose **Play a leg**. As you enter each dart, the recommendations adapt to the throwing distribution inferred from your results. In this post, I want to explain how these recommendations are made, and the experiments used to choose between the possible approaches.
 
 ## Learning from darts
 
@@ -106,7 +106,7 @@ From scores alone, the leaning player's shape is not learned at all in $100$ dar
 
 ## Learn as you play
 
-The new tab in the Aim Advisor puts all of this together. You tell it your average, then enter each dart as you throw it: the ring (single, double or treble), then the number. It keeps score, tells you where to aim next, and colours the board by the expected visits for the player your darts so far suggest. If you aimed somewhere other than the advice, tap that spot on the board first, so it learns from where you really aimed.
+**Play a leg** in the Aim Advisor puts all of this together. You tell it your average, then enter each dart as you throw it: tap one of the likeliest places it landed, or choose **Somewhere else** for the rest of the board. It keeps score, tells you where to aim next, and colours the board by the expected visits for the player your darts so far suggest. If you aimed somewhere other than the advice, tap that spot on the board first, so it learns from where you really aimed.
 
 Underneath, it uses rule B over the app's own solved levels, round and heavy-tailed, with tall and wide left out. Before building it, I reran the experiment on exactly the tables the app ships, which are coarser than the research grid (the round levels are $10$ to $22\%$ apart in $\sigma$, and the heavy-tailed ones further) and stored as $16$-bit probabilities. This led to two changes:
 
@@ -136,7 +136,7 @@ Let's look at how the belief evolves as the darts are thrown:
 
 The stated average is abandoned within the first visit or two. After three legs, the belief's median is between $44$ and $49$ in all five sessions, closing in on the true $42$. The heavy tail takes longer, and is less predictable: it needs a wild dart to show itself. After $20$ darts, the heavy-tailed player is believed to be heavy-tailed in two sessions out of three. After $60$ darts, it's $88\%$ of sessions, while the round player's belief in a heavy tail has fallen to a median of $2\%$.
 
-The tab keeps your darts in your browser, so the belief carries over from one session to the next. Darts from earlier sessions count for $0.9$ times as much for every session since, so the belief follows your current form rather than last month's.
+The app keeps your darts in your browser, so the belief carries over from one session to the next. Darts from earlier sessions count for $0.9$ times as much for every session since, so the belief follows your current form rather than last month's.
 
 ## What's next
 
