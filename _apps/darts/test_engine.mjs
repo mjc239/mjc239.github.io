@@ -9,6 +9,7 @@ import {
 import {
   components, statedSigma, posterior, beliefAimValues, beliefSummary, applyDart, newLeg, dartValue,
 } from "./learn.js";
+import { startLeg, isOver, inProgress, canFinish, badTotal, opponentVisit, afterMyDart, fromV1 } from "./leg.js";
 import { raceTables, raceWin, meanVisits, endValues, planVisit, playTheOpponent } from "./twoplayer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -214,6 +215,39 @@ check(g.last === "checkout" && g.u === 0, "D20 checks out 40");
     check(q[b] >= q[policy(L13, u, 1, u)] - 1e-12 && q[b] <= 1 + 1e-9, `planned visit at ${u} v ${v}`);
   }
   check(playTheOpponent(181, 0.9) && !playTheOpponent(182, 0.6) && playTheOpponent(400, 0.4), "switching rule");
+}
+
+// ---- leg.js: what three darts can score and check out, a leg with two sides, and the first version's saved data
+{
+  const beds = [0, 25, 50];
+  for (let n = 1; n <= 20; n++) beds.push(n, 2 * n, 3 * n);
+  const doubles = [50, ...Array.from({ length: 20 }, (_, k) => 2 * (k + 1))];
+  const totals = new Set(), outs = new Set();
+  for (const a of beds) for (const b of beds) {
+    for (const c of beds) totals.add(a + b + c);
+    for (const c of doubles) outs.add(a + b + c);
+  }
+  for (let n = 0; n <= 185; n++) check((badTotal(n, 501) === "") === totals.has(n), `visit total ${n}`);
+  for (let u = 0; u <= 185; u++) check(canFinish(u) === outs.has(u), `checkout from ${u}`);
+  check(badTotal(40, 40) === "" && badTotal(39, 40) && badTotal(41, 40) && badTotal(38, 40) === "" && badTotal(2.5, 40) && badTotal(NaN, 40), "opponent's totals near the finish");
+  let g = startLeg(null, true);
+  check(g.first === "me" && g.turn === "me" && !inProgress(g), "a new leg against an opponent");
+  for (let k = 0; k < 3; k++) g = afterMyDart(applyDart(g, 60, false, "T20"));
+  check(g.u === 321 && g.turn === "them" && inProgress(g), "handing over after three darts");
+  g = opponentVisit(g, 100);
+  check(g.ou === 401 && g.turn === "me" && g.olast === 100, "the opponent's visit");
+  const won = afterMyDart(applyDart({ ...g, u: 40, s: 40 }, 40, true, "D20"));
+  const lost = opponentVisit({ ...g, ou: 100, turn: "them" }, 100);
+  check(isOver(won) && won.won.me === 1 && won.won.them === 0 && isOver(lost) && lost.won.them === 1, "winning and losing a leg");
+  check(startLeg(won, true).first === "them" && startLeg(g, true, true).first === "me" && startLeg(won, true).won.me === 1, "who throws first");
+  check(startLeg(won, false).ou === undefined && !afterMyDart(applyDart(newLeg(null), 60, false, "T20")).turn, "a leg alone has no opponent");
+  const bust = afterMyDart(applyDart({ ...g, u: 20, s: 20 }, 60, false, "T20"));
+  check(bust.turn === "them" && bust.u === 20, "a bust hands over");
+  const old = { stated: 63.2, learnOn: true, log: [{ i: 1, score: 20, dbl: false, t: 1, learn: true }], legs: [{ leg: 1, visits: 9, darts: 27 }],
+    game: { u: 441, d: 2, s: 461, visits: 2, darts: 4, leg: 2, thisVisit: ["S20"], last: "dart" } };
+  const s = fromV1(old);
+  check(s.avg === 63 && s.prior === 63 && s.log.length === 1 && s.legs[0] === 27 && s.game.u === 441 && inProgress(s.game), "the first version's data carries over");
+  check([null, 3, {}, { game: { u: "x" } }, { stated: "a", log: 5 }].every((x) => Object.keys(fromV1(x)).length === 0), "unusable data is ignored");
 }
 
 console.log(failures ? `${failures} failure(s)`
